@@ -95,8 +95,8 @@ Jadi jangan hardcode warna/ukuran kalau ada token-nya.
   ikon, `primary900` untuk ikon aktif, dan `primary800` untuk tombol plus.
   Dock sengaja tidak ikut terang supaya tetap terbaca di atas canvas krem.
 - Warna kartu kategori diambil dari `PlaceCategory.strongColor` dengan gradient
-  tipis (lebih terang → base → lebih gelap); teks dan ikon memakai
-  `inkInverse`/`surface`.
+  tipis (lebih terang → base → lebih gelap); label memakai `inkInverse` dan
+  ikon menjadi watermark gelap semi-transparan di kanan bawah kartu.
 - Beranda, Peta, dan Profil masih canvas kosong. Halaman Cari sudah punya UI
   awal di `lib/features/search/`. Tambahkan layar baru di
   `lib/features/<nama>/` lalu pasang widget-nya sebagai body di

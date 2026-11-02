@@ -63,7 +63,7 @@ kondisi sebenarnya setelah sampai di lokasi.
 | Area | Fitur |
 |---|---|
 | Beranda | Timeline postingan orang lain; header dengan wordmark "Rangkul" di tengah dan ikon lonceng Notifikasi di kanan; kartu dengan foto, kategori, nama, cerita, badge fasilitas disabilitas, tanggal posting, like (ikon jempol), **Lihat Detail**, dan **Navigasi** |
-| Cari | Search bar + kartu kategori tempat (8 kategori) + section Kategori fasilitas (grid 2 kolom); ketuk kartu langsung membuka hasilnya |
+| Cari | Search bar + satu grid kategori tempat & fasilitas (2 kolom); kartu Lainnya terakhir; ketuk kartu langsung membuka hasilnya |
 | Detail | Foto, rating pemosting, badge ramah disabilitas, fasilitas, peta, tombol navigasi |
 | Peta | Peta penuh berpusat di lokasi pengguna; pin semua postingan dari database; ketuk pin → popup card jenis yang sama dengan kartu timeline |
 | Tambah | Form postingan bertahap dengan GPS dan foto |
@@ -180,16 +180,16 @@ menggambar rute dari titik karangan.
 - Search bar untuk mencari nama tempat dan cerita.
 - **Kartu kategori** (8 kategori): Wisata, Kuliner, Transportasi, Ibadah,
   Fasilitas Umum, Fasilitas Kesehatan, Pusat Perbelanjaan, dan Lainnya.
-- Ketik kata kunci → tekan Cari → daftar hasil.
+- Ketik kata kunci → kirim dari keyboard → daftar hasil.
 - Ketuk kartu kategori → **langsung membuka hasil** kategori tersebut.
-- **Section Kategori fasilitas**: lima kartu fasilitas (Ramp landai, Lift
-  aksesibel, Toilet aksesibel, Guiding block, Parkir aksesibel) dalam grid 2
-  kolom dengan gaya gradient yang sama seperti kartu kategori tempat. Warna,
-  ikon, dan label setiap kartu sama dengan badge fasilitas di kartu timeline.
-  Ketuk kartu → membuka daftar tempat yang memiliki fasilitas tersebut.
+- Kartu kategori fasilitas **digabung ke grid kategori tempat** (2 kolom),
+  dengan warna, ikon, dan label yang sama dengan badge fasilitas di kartu
+  timeline. Ketuk kartu fasilitas → membuka daftar tempat yang memiliki
+  fasilitas tersebut.
+- Kartu **Lainnya** selalu menjadi kartu terakhir di grid.
 - Hasil memakai kartu yang sama dengan Beranda.
 - **Tidak ada** bottom sheet filter lanjutan; filter fasilitas hanya lewat
-  section Kategori fasilitas.
+  kartu fasilitas di grid.
 - Section tambahan seperti "Paling membantu", "Terdekat", atau "Baru" masih
   berupa ide dan belum masuk MVP.
 
@@ -299,7 +299,7 @@ postingan dan memberi like.
 | `automatic-door` | Pintu otomatis |
 | `wide-entrance` | Pintu lebar |
 
-Badge di kartu timeline dan kartu Kategori fasilitas memakai lima fasilitas
+Badge di kartu timeline dan kartu fasilitas di grid Cari memakai lima fasilitas
 pertama di tabel ini. Pintu otomatis dan pintu lebar tetap dicatat dan tampil di
 halaman detail.
 
@@ -383,6 +383,8 @@ MVP dianggap selesai jika semua poin ini bisa didemonstrasikan:
 - [ ] Ketuk kartu kategori tempat langsung membuka hasil kategori tersebut.
 - [ ] Ketuk kartu kategori fasilitas membuka daftar tempat yang menyediakan
       fasilitas tersebut.
+- [ ] Kartu kategori tempat dan fasilitas berada dalam satu grid; kartu
+      Lainnya berada di posisi terakhir.
 - [ ] Pengguna bisa membuka detail dan melihat foto, rating, fasilitas, dan peta.
 - [ ] Pengguna bisa memberi like setelah login.
 - [ ] Pengguna bisa mendaftar, masuk, dan keluar.

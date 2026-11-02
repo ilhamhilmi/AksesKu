@@ -5,6 +5,9 @@ import '../../design_system/app_tokens.dart';
 import '../../models/facility.dart';
 import '../../models/place_category.dart';
 
+/// Jarak antar-section di halaman Cari.
+const _sectionGap = AppSpacing.xl;
+
 /// Halaman pencarian tempat.
 ///
 /// Untuk sekarang hanya UI: input belum terhubung ke data, dan tap kategori
@@ -65,116 +68,98 @@ class _SearchPageState extends State<SearchPage> {
             AppSpacing.page,
             AppSpacing.lg,
             AppSpacing.page,
-            // Berhenti tepat di atas permukaan dock (92 + 18 - 14 tombol plus).
-            AppSpacing.hero + AppSpacing.xxxl + bottomInset,
+            // Section fasilitas sengaja dipepetkan; sebagian boleh tertiban dock.
+            AppSpacing.xxxl + bottomInset,
           ),
           children: [
             Text('Jelajahi', style: theme.textTheme.headlineLarge),
             const SizedBox(height: AppSpacing.sm),
             const SizedBox(height: AppSpacing.xl),
 
-            // Search bar + tombol.
+            // Search bar penuh; ikon di dalam hanya dekorasi seperti hint.
             SizedBox(
               height: 56,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _queryController,
-                      textInputAction: TextInputAction.search,
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: (_) {
-                        if (_canSearch) _submit();
-                      },
-                      style: theme.textTheme.bodyMedium,
-                      decoration: const InputDecoration(
-                        hintText: 'Cari nama tempat...',
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                          vertical: AppSpacing.md,
-                        ),
-                      ),
-                    ),
+              child: TextField(
+                controller: _queryController,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) {
+                  if (_canSearch) _submit();
+                },
+                style: theme.textTheme.bodyMedium,
+                decoration: const InputDecoration(
+                  hintText: 'Cari nama tempat...',
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: AppColors.inkMuted,
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  SizedBox(
-                    width: 56,
-                    child: Tooltip(
-                      message: 'Cari',
-                      child: FilledButton(
-                        key: const ValueKey('search-submit'),
-                        onPressed: _canSearch ? _submit : null,
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(56, 56),
-                        ),
-                        child: const Icon(Icons.search_rounded, size: 24),
-                      ),
-                    ),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
                   ),
-                ],
+                ),
               ),
             ),
 
-            const SizedBox(height: AppSpacing.xl),
-            Text('Kategori tempat', style: theme.textTheme.titleLarge),
+            const SizedBox(height: _sectionGap),
+            Text('Kategori', style: theme.textTheme.titleLarge),
             const SizedBox(height: AppSpacing.xs),
             const SizedBox(height: AppSpacing.lg),
 
-            // 2 kolom x 8 kategori.
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: PlaceCategory.values.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppSpacing.md,
-                crossAxisSpacing: AppSpacing.md,
-                mainAxisExtent: 124,
-              ),
-              itemBuilder: (context, index) {
-                final category = PlaceCategory.values[index];
-                return _IdentityCard(
-                  label: category.label,
-                  icon: category.icon,
-                  accent: category.strongColor,
-                  semanticsLabel: 'Kategori ${category.label}',
-                  onTap: () => _openCategory(category),
-                );
-              },
-            ),
+            // Kategori tempat + fasilitas digabung dalam satu grid. "Lainnya"
+            // selalu menjadi kartu terakhir.
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cardWidth = (constraints.maxWidth - AppSpacing.md) / 2;
 
-            const SizedBox(height: AppSpacing.md),
-            Text('Kategori fasilitas', style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Pilih fasilitas untuk melihat tempat yang menyediakannya.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.inkMuted,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
+                Widget card({
+                  required String label,
+                  required IconData icon,
+                  required Color accent,
+                  required String semanticsLabel,
+                  required VoidCallback onTap,
+                }) {
+                  return SizedBox(
+                    width: cardWidth,
+                    height: 124,
+                    child: _IdentityCard(
+                      label: label,
+                      icon: icon,
+                      accent: accent,
+                      semanticsLabel: semanticsLabel,
+                      onTap: onTap,
+                    ),
+                  );
+                }
 
-            // 2 kolom, warna dan ikon sama dengan badge di kartu timeline.
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: Facility.values.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: AppSpacing.md,
-                crossAxisSpacing: AppSpacing.md,
-                mainAxisExtent: 124,
-              ),
-              itemBuilder: (context, index) {
-                final facility = Facility.values[index];
-                return _IdentityCard(
-                  label: facility.label,
-                  icon: facility.icon,
-                  accent: facility.strongColor,
-                  semanticsLabel: 'Fasilitas ${facility.label}',
-                  onTap: () => _openFacility(facility),
+                return Wrap(
+                  spacing: AppSpacing.md,
+                  runSpacing: AppSpacing.md,
+                  children: [
+                    for (final category in PlaceCategory.values)
+                      if (category != PlaceCategory.lainnya)
+                        card(
+                          label: category.label,
+                          icon: category.icon,
+                          accent: category.strongColor,
+                          semanticsLabel: 'Kategori ${category.label}',
+                          onTap: () => _openCategory(category),
+                        ),
+                    for (final facility in Facility.values)
+                      card(
+                        label: facility.label,
+                        icon: facility.icon,
+                        accent: facility.strongColor,
+                        semanticsLabel: 'Fasilitas ${facility.label}',
+                        onTap: () => _openFacility(facility),
+                      ),
+                    card(
+                      label: PlaceCategory.lainnya.label,
+                      icon: PlaceCategory.lainnya.icon,
+                      accent: PlaceCategory.lainnya.strongColor,
+                      semanticsLabel: 'Kategori ${PlaceCategory.lainnya.label}',
+                      onTap: () => _openCategory(PlaceCategory.lainnya),
+                    ),
+                  ],
                 );
               },
             ),
@@ -241,31 +226,38 @@ class _IdentityCard extends StatelessWidget {
             onTap: onTap,
             splashColor: AppColors.white.withValues(alpha: 0.12),
             highlightColor: AppColors.white.withValues(alpha: 0.06),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.button),
-                    ),
-                    child: Icon(icon, size: 22, color: accent),
+            child: Stack(
+              children: [
+                // Watermark ikon: menempel di kanan bawah, sebagian terpotong
+                // tepi kartu supaya menyatu dengan gradient.
+                Positioned(
+                  right: -10,
+                  bottom: -30,
+                  child: Icon(
+                    icon,
+                    size: 120,
+                    color: Color.lerp(
+                      accent,
+                      AppColors.ink,
+                      0.55,
+                    )!.withValues(alpha: 0.38),
                   ),
-                  const Spacer(),
-                  Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: AppColors.inkInverse,
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleSmall?.copyWith(
+                        color: AppColors.inkInverse,
+                      ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

@@ -19,9 +19,6 @@ Future<void> pumpSearchPage(WidgetTester tester) async {
   );
 }
 
-FilledButton searchButton(WidgetTester tester) =>
-    tester.widget<FilledButton>(find.byKey(const ValueKey('search-submit')));
-
 void main() {
   testWidgets(
     'menampilkan search bar, kategori tempat, dan kategori fasilitas',
@@ -29,8 +26,8 @@ void main() {
       await pumpSearchPage(tester);
 
       expect(find.byType(TextField), findsOneWidget);
-      expect(find.byKey(const ValueKey('search-submit')), findsOneWidget);
       expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
 
       expect(find.text('Kategori tempat'), findsOneWidget);
       for (final category in PlaceCategory.values) {
@@ -43,22 +40,18 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
 
-      expect(find.text('Kategori fasilitas'), findsOneWidget);
       for (final facility in Facility.values) {
         expect(find.text(facility.label), findsOneWidget);
       }
     },
   );
 
-  testWidgets('tombol Cari aktif setelah ada kata kunci', (tester) async {
+  testWidgets('search bar tidak punya tombol terpisah', (tester) async {
     await pumpSearchPage(tester);
 
-    expect(searchButton(tester).onPressed, isNull);
-
-    await tester.enterText(find.byType(TextField), 'taman');
-    await tester.pump();
-
-    expect(searchButton(tester).onPressed, isNotNull);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('menekan kategori menampilkan placeholder halaman', (
@@ -93,12 +86,13 @@ void main() {
     );
   });
 
-  testWidgets('tombol Cari menampilkan ringkasan pencarian', (tester) async {
+  testWidgets('submit lewat keyboard menampilkan ringkasan pencarian', (
+    tester,
+  ) async {
     await pumpSearchPage(tester);
 
     await tester.enterText(find.byType(TextField), 'taman');
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('search-submit')));
+    await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
