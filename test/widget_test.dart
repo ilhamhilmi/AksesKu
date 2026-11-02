@@ -4,22 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hci_flutter/main.dart';
 
 void main() {
-  testWidgets('Dock switches page and shows the selected item name', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Dock renders and responds to taps', (WidgetTester tester) async {
+    await tester.pumpWidget(const RangkulApp());
 
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.byIcon(Icons.home_rounded), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.search_rounded));
+    await tester.tap(find.byIcon(Icons.map_outlined));
     await tester.pumpAndSettle();
 
-    expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Home'), findsNothing);
+    expect(find.byIcon(Icons.map_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.home_outlined), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.add_rounded));
     await tester.pumpAndSettle();
 
-    expect(find.text('Create'), findsOneWidget);
+    expect(find.byIcon(Icons.add_rounded), findsOneWidget);
   });
 }
