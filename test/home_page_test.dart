@@ -1,0 +1,54 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/home/home_page.dart';
+import 'package:hci_flutter/widgets/post_card.dart';
+
+Future<void> pumpHome(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1170, 2532);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light,
+      home: const Scaffold(body: HomePage()),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('menampilkan header dan kartu timeline', (tester) async {
+    await pumpHome(tester);
+
+    expect(find.text('Rangkul'), findsOneWidget);
+    expect(find.byTooltip('Notifikasi'), findsOneWidget);
+    expect(tester.getCenter(find.byTooltip('Notifikasi')).dx, greaterThan(300));
+    expect(find.byType(PostCard), findsWidgets);
+    expect(find.text('Taman Suropati'), findsOneWidget);
+  });
+
+  testWidgets('like bertambah satu saat ditekan', (tester) async {
+    await pumpHome(tester);
+
+    final firstCard = find.byType(PostCard).first;
+    expect(
+      find.descendant(of: firstCard, matching: find.text('128')),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: firstCard,
+        matching: find.byIcon(Icons.thumb_up_alt_outlined),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.descendant(of: firstCard, matching: find.text('129')),
+      findsOneWidget,
+    );
+  });
+}

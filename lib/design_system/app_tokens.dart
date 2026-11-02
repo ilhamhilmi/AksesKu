@@ -39,7 +39,11 @@ abstract final class AppShadows {
   ];
 
   static const List<BoxShadow> lifted = [
-    BoxShadow(color: AppColors.shadowLifted, blurRadius: 24, offset: Offset(0, 8)),
+    BoxShadow(
+      color: AppColors.shadowLifted,
+      blurRadius: 24,
+      offset: Offset(0, 8),
+    ),
   ];
 }
 

@@ -50,6 +50,12 @@ abstract final class AppColors {
   static const info600 = Color(0xFF0369A1);
   static const info700 = Color(0xFF075985);
 
+  // Aksen tambahan untuk identitas kategori.
+  static const violet50 = Color(0xFFF5F3FF);
+  static const violet700 = Color(0xFF6D28D9);
+  static const pink50 = Color(0xFFFDF2F8);
+  static const pink700 = Color(0xFFBE185D);
+
   // Semantic — pakai ini di layar, bukan skala di atas, biar konsisten.
   static const canvas = Color(0xFFFAF8F4);
   static const surface = Color(0xFFFFFFFF);

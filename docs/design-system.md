@@ -42,7 +42,8 @@ Semantik (pakai ini di layar):
 | `secondary400` | `#F5B942` | aksen amber |
 
 Skala lengkap: `primary50–950` (teal), `secondary50–950` (amber),
-`sand100/400/900`, `success`, `warning`, `danger`, `info`.
+`sand100/400/900`, `success`, `warning`, `danger`, `info`, plus `violet50/700`
+dan `pink50/700` untuk identitas kategori tempat.
 
 ## Spacing, radius, shadow, motion
 
@@ -93,7 +94,135 @@ Jadi jangan hardcode warna/ukuran kalau ada token-nya.
   `surfaceInverse` (teal gelap) untuk permukaan, `inkInverse` untuk pill dan
   ikon, `primary900` untuk ikon aktif, dan `primary800` untuk tombol plus.
   Dock sengaja tidak ikut terang supaya tetap terbaca di atas canvas krem.
-- Halaman masih canvas kosong. Tambahkan layar baru di `lib/features/<nama>/`
-  lalu pasang widget-nya sebagai body di `lib/features/shell/dock_shell.dart`.
+- Warna kartu kategori diambil dari `PlaceCategory.strongColor` dengan gradient
+  tipis (lebih terang → base → lebih gelap); teks dan ikon memakai
+  `inkInverse`/`surface`.
+- Beranda, Peta, dan Profil masih canvas kosong. Halaman Cari sudah punya UI
+  awal di `lib/features/search/`. Tambahkan layar baru di
+  `lib/features/<nama>/` lalu pasang widget-nya sebagai body di
+  `lib/features/shell/dock_shell.dart` (sementara; target akhir memakai
+  `go_router`).
 - Palet ini light-only. Kalau nanti butuh dark mode, tambahkan
   `AppTheme.dark` dengan `ColorScheme.dark` dan token yang sama.
+- Status implementasi: token, theme, font, dock, dan UI Cari sudah ada; layar
+  fitur lain belum. Urutan pengerjaan ada di [`roadmap.md`](./roadmap.md).
+- Aturan aksesibilitas visual & interaksi ada di
+  [`accessibility.md`](./accessibility.md).
+
+## Komponen & Pola Mobile
+
+Token di atas dipakai lewat theme. Bagian ini mengatur bagaimana komponen
+disusun agar layar terasa satu produk, bukan kumpulan widget default.
+
+### App bar
+
+- Latar `canvas`, tanpa shadow, judul `titleLarge`/`headlineSmall`.
+- Tombol kembali 48×48 dp, label semantik "Kembali".
+- Maksimal dua aksi di kanan; aksi lain masuk menu bawah.
+- **Beranda** adalah pengecualian: wordmark "Rangkul" di tengah dan ikon
+  lonceng Notifikasi di kanan. Layar lain memakai judul rata kiri.
+- Ikon lonceng target sentuh 48×48 dp, label semantik "Notifikasi".
+
+### Kartu
+
+- `AppColors.surface`, border `line`, radius `AppRadius.card`, shadow `card`.
+- Padding isi `AppSpacing.lg` (16).
+- Foto sampul rasio 16:9, `ClipRRect` radius atas mengikuti kartu.
+- Satu kartu = satu topik. Jangan menaruh dua aksi utama yang bersaing.
+- Kartu yang bisa diketuk memakai `InkWell` dengan radius yang sama.
+
+### Kartu Beranda
+
+- Susunan: foto 16:9 → chip kategori → nama tempat → ringkasan 2 baris →
+  baris aksi.
+- Baris aksi: like (ikon jempol + jumlah) di kiri, **Lihat Detail** dan
+  **Navigasi** di kanan.
+- **Navigasi** adalah aksi utama (satu-satunya `FilledButton` di kartu);
+  **Lihat Detail** memakai `OutlinedButton`/`TextButton`.
+- Like tidak memakai warna saja: ikon terisi + jumlah + `Semantics(toggled:)`.
+- Jangan menambah elemen lain sampai keputusan Beranda final (lihat
+  [`screens.md`](./screens.md) §7).
+
+### Kartu kategori (Cari)
+
+- Grid 2 kolom, rasio seragam, tinggi minimum 96 dp.
+- Isi: ikon kategori + nama kategori, latar warna `PlaceCategory` (lihat
+  catatan token di atas).
+- State terpilih: border tebal + ikon centang + teks, bukan hanya perubahan
+  warna.
+- Seluruh kartu adalah satu target sentuh ≥ 48 dp.
+
+### Popup card Peta
+
+- Kartu mengambang di atas peta dan di atas dock; jangan menutupi dock atau
+  tombol "Lokasi saya".
+- Memakai **komponen kartu yang sama dengan timeline** (`PlaceCard`), bukan
+  varian gaya baru.
+- Isi: foto sampul, kategori, nama tempat, ringkasan, like (ikon jempol +
+  jumlah), **Lihat Detail**, **Navigasi**, dan tombol tutup berlabel "Tutup".
+- Muncul tanpa transisi halaman (bukan route baru); animasi slide/fade pendek
+  yang menghormati reduce motion.
+- Ketuk area peta kosong menutup popup; tombol tutup tetap wajib ada.
+
+### Tombol
+
+- Aksi utama: `FilledButton` (tinggi 56, radius 12).
+- Aksi sekunder: `OutlinedButton` (border `line`, latar `surface`).
+- Aksi teks: `TextButton` (warna `primary700`).
+- Aksi destruktif: `FilledButton` warna `danger600`, bukan teks merah di atas
+  putih.
+- Satu layar hanya punya satu tombol utama yang menonjol.
+- Ikon di tombol selalu disertai teks, kecuali ikon yang sudah universal
+  (kembali, tutup) dan tetap punya label semantik.
+
+### Chip
+
+- Kategori & fasilitas memakai `Chip`/`FilterChip` dengan label teks.
+- Chip aktif memakai `primary100` + teks `primary900` + border `primary600`;
+  jangan hanya mengubah warna teks.
+- Fasilitas memakai ikon + teks; ikon tidak menggantikan label.
+
+### Rating
+
+- Tampilkan bintang **dan** teks "4 dari 5".
+- Untuk input, gunakan lima tombol bintang berukuran ≥ 48 dp, bukan slider.
+- Badge "Ramah Disabilitas" memakai `success50` + ikon + teks; jangan hanya
+  warna hijau.
+
+### Input & form
+
+- Label selalu terlihat di atas field; placeholder hanya contoh.
+- Border input memakai `lineStrong` saat tidak fokus agar kontras ≥ 3:1.
+- Error: border `danger600`, teks + ikon di bawah field.
+- Counter karakter memakai `labelSmall` dan tidak berkedip.
+- Jarak antar field `AppSpacing.lg`; antar bagian `AppSpacing.xxl`.
+
+### Bottom sheet
+
+- Radius atas `AppRadius.sheet` (24), latar `surface`.
+- Ada handle, judul, dan tombol tutup.
+- Tinggi mengikuti konten; jika panjang, bisa di-scroll.
+- Saat terbuka, fokus masuk ke sheet; saat ditutup, kembali ke pemicu.
+
+### State
+
+- **Loading:** skeleton dengan bentuk mirip konten, bukan spinner penuh layar.
+- **Empty:** ikon/ilustrasi ringan + judul + penjelasan + satu CTA.
+- **Error:** pesan spesifik + tombol "Coba lagi"; jangan menampilkan kode error.
+- **Offline:** banner tipis di atas konten + data cache bila ada.
+
+### Motion
+
+- Gunakan `AppMotion.fast` untuk feedback ketuk, `base` untuk elemen masuk,
+  `slow` untuk sheet.
+- Hormati `MediaQuery.disableAnimationsOf(context)`.
+- Jangan memakai animasi dekoratif yang tidak punya fungsi.
+
+### Jangan
+
+- Jangan hardcode hex, radius, atau spacing jika ada token.
+- Jangan memakai gradient ramai, glassmorphism berlebihan, atau shadow tebal.
+- Jangan memakai warna sebagai satu-satunya penanda status.
+- Jangan memakai font di bawah 12 sp.
+- Jangan membuat komponen baru di `design_system/`; taruh widget bersama di
+  `lib/shared/widgets/`.

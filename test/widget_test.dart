@@ -4,20 +4,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hci_flutter/main.dart';
 
 void main() {
-  testWidgets('Dock renders and responds to taps', (WidgetTester tester) async {
+  testWidgets('Dock switches the active tab', (WidgetTester tester) async {
     await tester.pumpWidget(const RangkulApp());
 
-    expect(find.byIcon(Icons.home_rounded), findsOneWidget);
+    IndexedStack shell() =>
+        tester.widget<IndexedStack>(find.byType(IndexedStack));
 
-    await tester.tap(find.byIcon(Icons.map_outlined));
+    expect(shell().index, 0);
+
+    await tester.tap(find.byKey(const ValueKey('dock-item-1')));
     await tester.pumpAndSettle();
+    expect(shell().index, 1);
+    expect(find.text('Jelajahi'), findsOneWidget);
 
-    expect(find.byIcon(Icons.map_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.home_outlined), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byKey(const ValueKey('dock-item-3')));
     await tester.pumpAndSettle();
+    expect(shell().index, 3);
 
-    expect(find.byIcon(Icons.add_rounded), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('dock-item-2')));
+    await tester.pumpAndSettle();
+    expect(shell().index, 2);
+
+    await tester.tap(find.byKey(const ValueKey('dock-item-0')));
+    await tester.pumpAndSettle();
+    expect(shell().index, 0);
   });
 }

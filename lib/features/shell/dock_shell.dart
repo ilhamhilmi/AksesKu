@@ -3,6 +3,8 @@ import 'dart:ui'; // ImageFilter untuk blur kaca di dock.
 import 'package:flutter/material.dart';
 
 import '../../design_system/app_colors.dart';
+import '../home/home_page.dart';
+import '../search/search_page.dart';
 
 class _DockItem {
   const _DockItem({
@@ -16,9 +18,9 @@ class _DockItem {
   final IconData activeIcon;
 }
 
-/// Kerangka aplikasi: canvas kosong + dock yang selalu terlihat.
+/// Kerangka aplikasi: halaman aktif + dock yang selalu terlihat.
 ///
-/// Halaman asli belum ada; nanti tiap tab tinggal diisi widget-nya sendiri.
+/// Tab yang belum punya halaman masih berupa canvas kosong.
 class DockShell extends StatefulWidget {
   const DockShell({super.key});
 
@@ -67,13 +69,19 @@ class _DockShellState extends State<DockShell> {
     return Scaffold(
       // Biar konten halaman tembus sampai ke belakang dock.
       extendBody: true,
-      body: const ColoredBox(
-        color: AppColors.canvas,
-        child: SizedBox.expand(),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [for (var i = 0; i < _items.length; i++) _buildPage(i)],
       ),
       bottomNavigationBar: _buildDock(),
     );
   }
+
+  Widget _buildPage(int index) => switch (index) {
+    0 => const HomePage(),
+    1 => const SearchPage(),
+    _ => const ColoredBox(color: AppColors.canvas, child: SizedBox.expand()),
+  };
 
   Widget _buildDock() {
     return SafeArea(
@@ -208,6 +216,7 @@ class _DockShellState extends State<DockShell> {
     final isSelected = _selectedIndex == 2;
 
     return Semantics(
+      key: const ValueKey('dock-item-2'),
       button: true,
       selected: isSelected,
       label: _items[2].label,
@@ -280,6 +289,7 @@ class _DockShellState extends State<DockShell> {
     final isSelected = _selectedIndex == index;
 
     return Semantics(
+      key: ValueKey('dock-item-$index'),
       button: true,
       selected: isSelected,
       label: item.label,
