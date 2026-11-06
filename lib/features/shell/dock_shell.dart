@@ -3,6 +3,7 @@ import 'dart:ui'; // ImageFilter untuk blur kaca di dock.
 import 'package:flutter/material.dart';
 
 import '../../design_system/app_colors.dart';
+import '../auth/login_page.dart';
 import '../home/home_page.dart';
 import '../search/search_page.dart';
 
@@ -61,6 +62,13 @@ class _DockShellState extends State<DockShell> {
 
   void _select(int index) {
     if (index == _selectedIndex) return;
+    // Profil belum punya halaman; tab ini membuka Masuk dulu.
+    if (index == 4) {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (context) => const LoginPage()));
+      return;
+    }
     setState(() => _selectedIndex = index);
   }
 

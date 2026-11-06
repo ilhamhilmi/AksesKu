@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:hci_flutter/features/auth/login_page.dart';
 import 'package:hci_flutter/main.dart';
 
 void main() {
@@ -28,5 +29,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('dock-item-0')));
     await tester.pumpAndSettle();
     expect(shell().index, 0);
+  });
+
+  testWidgets('tab Profil membuka halaman Masuk', (WidgetTester tester) async {
+    await tester.pumpWidget(const RangkulApp());
+
+    await tester.tap(find.byKey(const ValueKey('dock-item-4')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginPage), findsOneWidget);
+    // Tab tetap di Beranda; halaman Masuk dibuka sebagai rute di atasnya.
+    expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
   });
 }

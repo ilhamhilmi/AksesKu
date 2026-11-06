@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/auth/login_page.dart';
+import 'package:hci_flutter/features/auth/register_page.dart';
+
+Future<void> pumpPage(
+  WidgetTester tester,
+  Widget page, {
+  Size size = const Size(390, 1000),
+}) async {
+  tester.view.physicalSize = size * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: page));
+}
+
+TextField fieldAt(WidgetTester tester, int index) =>
+    tester.widget<TextField>(find.byType(TextField).at(index));
+
+void main() {
+  testWidgets('halaman Masuk menampilkan bahasa, branding, dan form', (
+    tester,
+  ) async {
+    await pumpPage(tester, const LoginPage());
+
+    expect(find.text('Bahasa Indonesia'), findsOneWidget);
+    expect(find.text('Rangkul'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Kata sandi'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'Buat akun baru'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ikon mata menampilkan dan menyembunyikan kata sandi', (
+    tester,
+  ) async {
+    await pumpPage(tester, const LoginPage());
+
+    expect(fieldAt(tester, 1).obscureText, isTrue);
+
+    await tester.tap(find.byTooltip('Tampilkan kata sandi'));
+    await tester.pump();
+
+    expect(fieldAt(tester, 1).obscureText, isFalse);
+    expect(find.byTooltip('Sembunyikan kata sandi'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Sembunyikan kata sandi'));
+    await tester.pump();
+
+    expect(fieldAt(tester, 1).obscureText, isTrue);
+  });
+
+  testWidgets('form Masuk menolak input kosong dan tidak valid', (
+    tester,
+  ) async {
+    await pumpPage(tester, const LoginPage());
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pump();
+
+    expect(find.text('Masukkan email.'), findsOneWidget);
+    expect(find.text('Masukkan kata sandi.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), 'bukan-email');
+    await tester.enterText(find.byType(TextField).at(1), 'pendek');
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pump();
+
+    expect(find.text('Format email tidak valid.'), findsOneWidget);
+    expect(find.text('Kata sandi minimal 8 karakter.'), findsOneWidget);
+    expect(find.text('Masuk belum tersambung ke backend.'), findsNothing);
+  });
+
+  testWidgets('footer Masuk membuka halaman Daftar', (tester) async {
+    await pumpPage(tester, const LoginPage());
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Buat akun baru'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilledButton, 'Daftar'), findsOneWidget);
+    expect(find.text('Nama lengkap'), findsOneWidget);
+    expect(find.text('Username'), findsOneWidget);
+    expect(find.text('Konfirmasi kata sandi'), findsOneWidget);
+    expect(
+      find.widgetWithText(OutlinedButton, 'Gunakan akun yang sudah ada'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('form Daftar wajib setuju kebijakan sebelum dikirim', (
+    tester,
+  ) async {
+    await pumpPage(tester, const RegisterPage());
+
+    await tester.enterText(find.byType(TextField).at(0), 'Dinda Prameswari');
+    await tester.enterText(find.byType(TextField).at(1), 'dinda.p');
+    await tester.enterText(find.byType(TextField).at(2), 'dinda@contoh.com');
+    await tester.enterText(find.byType(TextField).at(3), 'rahasia123');
+    await tester.enterText(find.byType(TextField).at(4), 'rahasia123');
+
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Daftar'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Daftar'));
+    await tester.pump();
+
+    expect(
+      find.text('Setujui kebijakan privasi dan ketentuan untuk melanjutkan.'),
+      findsOneWidget,
+    );
+    expect(find.text('Pendaftaran belum tersambung ke backend.'), findsNothing);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Daftar'));
+    await tester.pump();
+
+    expect(
+      find.text('Pendaftaran belum tersambung ke backend.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('konfirmasi kata sandi harus sama', (tester) async {
+    await pumpPage(tester, const RegisterPage());
+
+    await tester.enterText(find.byType(TextField).at(3), 'rahasia123');
+    await tester.enterText(find.byType(TextField).at(4), 'rahasia456');
+
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Daftar'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Daftar'));
+    await tester.pump();
+
+    expect(find.text('Kata sandi tidak sama.'), findsOneWidget);
+  });
+
+  testWidgets('footer Daftar kembali ke halaman Masuk', (tester) async {
+    await pumpPage(tester, const RegisterPage());
+
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'Gunakan akun yang sudah ada'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
+  });
+}
