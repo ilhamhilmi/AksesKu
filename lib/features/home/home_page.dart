@@ -7,6 +7,7 @@ import '../../models/facility.dart';
 import '../../models/place_category.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
+import '../detail/place_detail_page.dart';
 
 /// Beranda: timeline postingan orang lain.
 ///
@@ -24,6 +25,7 @@ class _HomePageState extends State<HomePage> {
     Post(
       id: 'taman-suropati',
       placeName: 'Taman Suropati',
+      posterName: 'Dinda Prameswari',
       category: PlaceCategory.wisata,
       story:
           'Jalur masuknya landai dan guiding block tersedia dari trotoar '
@@ -36,10 +38,15 @@ class _HomePageState extends State<HomePage> {
         Facility.accessibleToilet,
       ],
       postedAt: DateTime(2026, 10, 28),
+      imageUrls: [
+        'https://picsum.photos/seed/rangkul-taman-2/800/600',
+        'https://picsum.photos/seed/rangkul-taman-3/800/600',
+      ],
     ),
     Post(
       id: 'kopi-tuku-kemang',
       placeName: 'Kopi Tuku Kemang',
+      posterName: 'Bagas Pratama',
       category: PlaceCategory.kuliner,
       story:
           'Ramp ada di pintu samping dan meja bar cukup rendah untuk pengguna '
@@ -48,10 +55,15 @@ class _HomePageState extends State<HomePage> {
       likeCount: 64,
       facilities: [Facility.ramp],
       postedAt: DateTime(2026, 10, 30),
+      imageUrls: [
+        'https://picsum.photos/seed/rangkul-kopi-2/800/600',
+        'https://picsum.photos/seed/rangkul-kopi-3/800/600',
+      ],
     ),
     Post(
       id: 'mrt-bundaran-hi',
       placeName: 'Stasiun MRT Bundaran HI',
+      posterName: 'Rani Kusuma',
       category: PlaceCategory.transportasi,
       story:
           'Lift menuju peron berfungsi dan guiding block jelas sampai pintu '
@@ -64,10 +76,15 @@ class _HomePageState extends State<HomePage> {
         Facility.accessibleToilet,
       ],
       postedAt: DateTime(2026, 10, 31),
+      imageUrls: [
+        'https://picsum.photos/seed/rangkul-mrt-2/800/600',
+        'https://picsum.photos/seed/rangkul-mrt-3/800/600',
+      ],
     ),
     Post(
       id: 'masjid-istiqlal',
       placeName: 'Masjid Istiqlal',
+      posterName: 'Fajar Nugroho',
       category: PlaceCategory.ibadah,
       story:
           'Pintu masuk lebar dan ada ramp. Area wudu punya bilik yang bisa '
@@ -80,10 +97,15 @@ class _HomePageState extends State<HomePage> {
         Facility.accessibleParking,
       ],
       postedAt: DateTime(2026, 11, 1),
+      imageUrls: [
+        'https://picsum.photos/seed/rangkul-istiqlal-2/800/600',
+        'https://picsum.photos/seed/rangkul-istiqlal-3/800/600',
+      ],
     ),
     Post(
       id: 'mall-kelapa-gading',
       placeName: 'Mall Kelapa Gading',
+      posterName: 'Sinta Maharani',
       category: PlaceCategory.pusatPerbelanjaan,
       story:
           'Lift utama luas, toilet aksesibel di setiap lantai, dan parkir '
@@ -96,10 +118,15 @@ class _HomePageState extends State<HomePage> {
         Facility.accessibleParking,
       ],
       postedAt: DateTime(2026, 11, 1),
+      imageUrls: [
+        'https://picsum.photos/seed/rangkul-mall-2/800/600',
+        'https://picsum.photos/seed/rangkul-mall-3/800/600',
+      ],
     ),
     Post(
       id: 'rsud-cengkareng',
       placeName: 'RSUD Cengkareng',
+      posterName: 'Yoga Saputra',
       category: PlaceCategory.fasilitasKesehatan,
       story:
           'Pendaftaran punya jalur prioritas dan ramp menuju poli cukup '
@@ -108,6 +135,10 @@ class _HomePageState extends State<HomePage> {
       likeCount: 47,
       facilities: [Facility.ramp, Facility.lift, Facility.accessibleParking],
       postedAt: DateTime(2026, 11, 2),
+      imageUrls: [
+        'https://picsum.photos/seed/rangkul-rsud-2/800/600',
+        'https://picsum.photos/seed/rangkul-rsud-3/800/600',
+      ],
     ),
   ];
 
@@ -128,6 +159,26 @@ class _HomePageState extends State<HomePage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openDetail(Post post) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlaceDetailPage(
+          post: post,
+          initiallyLiked: _likedIds.contains(post.id),
+          onLikeChanged: (liked) {
+            setState(() {
+              if (liked) {
+                _likedIds.add(post.id);
+              } else {
+                _likedIds.remove(post.id);
+              }
+            });
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -164,8 +215,7 @@ class _HomePageState extends State<HomePage> {
                       post: post,
                       isLiked: _likedIds.contains(post.id),
                       onLike: () => _toggleLike(post.id),
-                      onDetail: () =>
-                          _placeholder('Membuka detail ${post.placeName}…'),
+                      onDetail: () => _openDetail(post),
                       onNavigate: () =>
                           _placeholder('Navigasi ke ${post.placeName}…'),
                     );

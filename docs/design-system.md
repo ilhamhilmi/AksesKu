@@ -97,15 +97,18 @@ Jadi jangan hardcode warna/ukuran kalau ada token-nya.
 - Warna kartu kategori diambil dari `PlaceCategory.strongColor` dengan gradient
   tipis (lebih terang → base → lebih gelap); label memakai `inkInverse` dan
   ikon menjadi watermark gelap semi-transparan di kanan bawah kartu.
-- Beranda, Peta, dan Profil masih canvas kosong. Halaman Cari sudah punya UI
-  awal di `lib/features/search/`. Tambahkan layar baru di
-  `lib/features/<nama>/` lalu pasang widget-nya sebagai body di
-  `lib/features/shell/dock_shell.dart` (sementara; target akhir memakai
-  `go_router`).
+- Beranda dan Cari sudah punya UI awal, begitu juga Detail Tempat. Peta dan
+  Profil masih canvas kosong. Tambahkan layar baru di `lib/features/<nama>/`
+  lalu pasang widget-nya sebagai body di `lib/features/shell/dock_shell.dart`
+  (sementara; target akhir memakai `go_router`).
+- Badge fasilitas dipakai bersama oleh kartu timeline dan halaman detail lewat
+  `lib/widgets/facility_badge.dart`. Baris pemosting memakai
+  `lib/widgets/poster_row.dart` dengan avatar inisial.
 - Palet ini light-only. Kalau nanti butuh dark mode, tambahkan
   `AppTheme.dark` dengan `ColorScheme.dark` dan token yang sama.
-- Status implementasi: token, theme, font, dock, dan UI Cari sudah ada; layar
-  fitur lain belum. Urutan pengerjaan ada di [`roadmap.md`](./roadmap.md).
+- Status implementasi: token, theme, font, dock, UI Cari, Beranda, dan Detail
+  sudah ada; layar fitur lain belum. Urutan pengerjaan ada di
+  [`roadmap.md`](./roadmap.md).
 - Aturan aksesibilitas visual & interaksi ada di
   [`accessibility.md`](./accessibility.md).
 

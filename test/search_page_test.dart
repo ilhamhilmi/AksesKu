@@ -29,7 +29,7 @@ void main() {
       expect(find.byIcon(Icons.search_rounded), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
 
-      expect(find.text('Kategori tempat'), findsOneWidget);
+      expect(find.text('Kategori'), findsOneWidget);
       for (final category in PlaceCategory.values) {
         expect(find.text(category.label), findsOneWidget);
       }

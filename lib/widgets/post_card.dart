@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../design_system/app_colors.dart';
 import '../design_system/app_tokens.dart';
-import '../models/facility.dart';
 import '../models/place_category.dart';
 import '../models/post.dart';
+import 'facility_badge.dart';
+import 'poster_row.dart';
 
 /// Kartu postingan. Dipakai di Beranda, hasil Cari, dan popup Peta.
 ///
@@ -41,6 +42,15 @@ class PostCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.md,
+            ),
+            child: PosterRow(name: post.posterName),
+          ),
           _Cover(post: post),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -111,7 +121,7 @@ class PostCard extends StatelessWidget {
                     runSpacing: AppSpacing.sm,
                     children: [
                       for (final facility in post.facilities)
-                        _FacilityBadge(facility: facility),
+                        FacilityBadge(facility: facility),
                     ],
                   ),
                 ],
@@ -154,43 +164,6 @@ class PostCard extends StatelessWidget {
                   ],
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FacilityBadge extends StatelessWidget {
-  const _FacilityBadge({required this.facility});
-
-  final Facility facility;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 6,
-      ),
-      decoration: BoxDecoration(
-        color: facility.softColor,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: facility.strongColor.withValues(alpha: 0.22)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(facility.icon, size: 16, color: facility.strongColor),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            facility.label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: facility.strongColor,
-              fontSize: 12,
-              height: 1.2,
-              letterSpacing: 0,
             ),
           ),
         ],

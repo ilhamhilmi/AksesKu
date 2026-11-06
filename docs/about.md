@@ -62,9 +62,9 @@ kondisi sebenarnya setelah sampai di lokasi.
 
 | Area | Fitur |
 |---|---|
-| Beranda | Timeline postingan orang lain; header dengan wordmark "Rangkul" di tengah dan ikon lonceng Notifikasi di kanan; kartu dengan foto, kategori, nama, cerita, badge fasilitas disabilitas, tanggal posting, like (ikon jempol), **Lihat Detail**, dan **Navigasi** |
+| Beranda | Timeline postingan orang lain; header dengan wordmark "Rangkul" di tengah dan ikon lonceng Notifikasi di kanan; kartu dengan profil pemosting di atas foto, kategori, nama, cerita, badge fasilitas disabilitas, tanggal posting, like (ikon jempol), **Lihat Detail**, dan **Navigasi** |
 | Cari | Search bar + satu grid kategori tempat & fasilitas (2 kolom); kartu Lainnya terakhir; ketuk kartu langsung membuka hasilnya |
-| Detail | Foto, rating pemosting, badge ramah disabilitas, fasilitas, peta, tombol navigasi |
+| Detail | Carousel foto dengan tombol kiri/kanan, nama tempat, kategori, fasilitas, cerita, like, laporkan, dan kolom komentar; peta & tombol navigasi menyusul |
 | Peta | Peta penuh berpusat di lokasi pengguna; pin semua postingan dari database; ketuk pin → popup card jenis yang sama dengan kartu timeline |
 | Tambah | Form postingan bertahap dengan GPS dan foto |
 | Navigasi | Rute dari lokasi perangkat, petunjuk arah teks, panduan suara opsional |
@@ -76,7 +76,7 @@ kondisi sebenarnya setelah sampai di lokasi.
 - Direktori komunitas dan pendaftaran komunitas.
 - Volunteer, pendaftaran peserta, dashboard penyelenggara.
 - Dashboard admin, verifikasi, antrean moderasi.
-- Ulasan/rating komunitas, komentar, follow, chat.
+- Ulasan/rating komunitas, komentar tersambung database, follow, chat.
 - **Profil pengguna dan postingan saya** — ditunda.
 - Filter fasilitas dan bottom sheet filter lanjutan — belum diputuskan.
 - Notifikasi push/email.
@@ -159,9 +159,12 @@ menggambar rute dari titik karangan.
 - Beranda adalah **timeline seperti Instagram** yang berisi postingan **orang
   lain**. Postingan milik sendiri tidak muncul di sini.
 - Satu kartu = satu postingan = satu lokasi dengan satu titik peta.
-- Kartu minimum menampilkan: foto sampul, kategori, nama tempat, ringkasan
-  cerita, **badge fasilitas disabilitas**, **tanggal posting**, tombol like
-  (ikon jempol + jumlah), **Lihat Detail**, dan **Navigasi**.
+- Kartu minimum menampilkan: **baris profil pemosting di atas foto**, foto sampul,
+  kategori, nama tempat, ringkasan cerita, **badge fasilitas disabilitas**,
+  **tanggal posting**, tombol like (ikon jempol + jumlah), **Lihat Detail**, dan
+  **Navigasi**.
+- Baris profil pemosting berisi avatar bulat dengan inisial nama dan nama
+  pemosting, seperti header feed Instagram.
 - Badge fasilitas disabilitas berada di area putih kartu dan **turun ke baris
   berikutnya bila tidak muat**. Setiap badge berisi **ikon + label teks**
   dengan warna sendiri: Ramp landai, Lift aksesibel, Toilet aksesibel, Guiding
@@ -171,7 +174,8 @@ menggambar rute dari titik karangan.
   kartu**.
 - Pull-to-refresh dan infinite scroll.
 - **Tidak ada** kontrol urutan atau filter kategori di Beranda untuk MVP.
-- Nama pemosting, avatar, jarak, dan rating di kartu belum diputuskan (TBD).
+- Avatar pemosting memakai inisial nama; foto profil/upload avatar ditunda.
+- Jarak dan rating di kartu belum diputuskan (TBD).
 - Konten tambahan di Beranda belum diputuskan; jangan menambah fitur sebelum
   disepakati.
 
@@ -195,14 +199,24 @@ menggambar rute dari titik karangan.
 
 ### 6.3 Detail Tempat
 
-- Galeri foto (maksimal 7), foto pertama sebagai sampul.
-- Nama tempat, kategori, pemosting, tanggal posting.
+- Galeri foto (maksimal 7) dalam carousel; foto pertama sebagai sampul.
+- Carousel punya tombol **kiri/kanan** dan indikator `1/4`, jadi bisa dioper
+  tanpa swipe.
+- Nama tempat, kategori, baris pemosting (avatar inisial + nama), tanggal
+  posting.
 - Rating pemosting 1–5 dan badge **"Ramah Disabilitas"** bila rating ≥ 4.
 - Daftar fasilitas yang dicatat; fasilitas yang tidak dicatat tidak diklaim
   "tidak ada".
+- Cerita pengalaman lengkap (tidak dipotong seperti di kartu).
+- Tombol like (ikon jempol + jumlah) dan tombol **"Laporkan"**. Pop up laporan
+  berisi pilihan alasan **multi-checkbox** dan **keterangan tambahan opsional**;
+  tombol kirim aktif setelah minimal satu alasan dipilih.
+- Kolom komentar di bagian paling bawah: daftar komentar dan input tulis
+  komentar. Daftar komentar dibatasi tingginya dan punya scrollbar sendiri agar
+  tidak memanjang tanpa batas. Untuk sekarang masih UI awal dengan data contoh
+  dan belum tersambung ke database.
 - Peta lokasi dengan alternatif teks (alamat/koordinat).
 - Tombol utama **"Navigasi"**.
-- Tombol like (ikon jempol + jumlah).
 - Pemilik postingan dapat menghapus postingannya (dari area profil, ditunda).
 
 ### 6.4 Membuat Postingan (wajib login)
@@ -374,10 +388,10 @@ MVP dianggap selesai jika semua poin ini bisa didemonstrasikan:
 - [ ] Beranda punya header dengan wordmark di tengah dan ikon lonceng Notifikasi
       di kanan.
 - [ ] Ikon lonceng membuka layar Notifikasi (tamu diarahkan ke auth gate).
-- [ ] Kartu Beranda punya foto, kategori, nama, cerita, badge fasilitas
-      disabilitas berlabel teks dalam satu baris, tanggal posting, like (ikon
-      jempol), serta **Lihat Detail** dan **Navigasi** yang berdampingan di
-      bagian bawah kartu.
+- [ ] Kartu Beranda punya baris profil pemosting di atas foto, foto, kategori,
+      nama, cerita, badge fasilitas disabilitas berlabel teks dalam satu baris,
+      tanggal posting, like (ikon jempol), serta **Lihat Detail** dan
+      **Navigasi** yang berdampingan di bagian bawah kartu.
 - [ ] Pengguna bisa mencari lewat kata kunci, kartu kategori tempat, dan kartu
       kategori fasilitas.
 - [ ] Ketuk kartu kategori tempat langsung membuka hasil kategori tersebut.
@@ -385,7 +399,13 @@ MVP dianggap selesai jika semua poin ini bisa didemonstrasikan:
       fasilitas tersebut.
 - [ ] Kartu kategori tempat dan fasilitas berada dalam satu grid; kartu
       Lainnya berada di posisi terakhir.
-- [ ] Pengguna bisa membuka detail dan melihat foto, rating, fasilitas, dan peta.
+- [ ] Pengguna bisa membuka detail dan melihat pemosting, carousel foto (dengan
+      tombol kiri/kanan), nama, kategori, fasilitas, cerita, like, serta tombol
+      laporkan.
+- [ ] Pop up laporkan punya alasan multi-checkbox dan keterangan tambahan
+      opsional.
+- [ ] Halaman detail punya kolom komentar dengan daftar terbatas tinggi dan
+      scrollbar sendiri (UI awal).
 - [ ] Pengguna bisa memberi like setelah login.
 - [ ] Pengguna bisa mendaftar, masuk, dan keluar.
 - [ ] Pengguna login bisa membuat postingan dengan nama, kategori, cerita ≥ 20

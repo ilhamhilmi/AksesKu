@@ -51,4 +51,14 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('menekan Lihat Detail membuka halaman detail', (tester) async {
+    await pumpHome(tester);
+
+    await tester.tap(find.text('Lihat Detail').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Detail Tempat'), findsOneWidget);
+    expect(find.text('Laporkan'), findsOneWidget);
+  });
 }

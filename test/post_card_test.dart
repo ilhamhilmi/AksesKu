@@ -10,6 +10,7 @@ import 'package:hci_flutter/widgets/post_card.dart';
 final post = Post(
   id: 'test',
   placeName: 'Taman Suropati',
+  posterName: 'Dinda Prameswari',
   category: PlaceCategory.wisata,
   story: 'Jalur masuk landai dan ada guiding block di sepanjang trotoar.',
   coverImageUrl: 'https://example.com/foto.jpg',
@@ -47,6 +48,7 @@ void main() {
     );
 
     expect(find.text('Taman Suropati'), findsOneWidget);
+    expect(find.text('Dinda Prameswari'), findsOneWidget);
     expect(find.text('Wisata'), findsOneWidget);
     expect(find.text('Diposting 2 Nov 2026'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
