@@ -4,10 +4,17 @@ import '../../models/route.dart';
 
 /// Satu pembacaan lokasi perangkat.
 class LocationFix {
-  const LocationFix({required this.coordinate, required this.accuracyMeters});
+  const LocationFix({
+    required this.coordinate,
+    required this.accuracyMeters,
+    this.headingDegrees,
+  });
 
   final Coordinate coordinate;
   final double accuracyMeters;
+
+  /// Arah gerak dari GPS, bila perangkat sedang bergerak. `null` saat diam.
+  final double? headingDegrees;
 }
 
 /// Kegagalan lokasi dengan pesan siap tampil ke pengguna.
@@ -82,6 +89,11 @@ class GeolocatorLocationService implements LocationService {
           longitude: position.longitude,
         ),
         accuracyMeters: position.accuracy,
+        // GPS hanya punya arah saat benar-benar bergerak; saat diam nilainya
+        // bisa 0 dan akan membuat peta berputar ke utara.
+        headingDegrees: position.speed >= 0.6 && position.headingAccuracy >= 0
+            ? position.heading
+            : null,
       ),
     );
   }

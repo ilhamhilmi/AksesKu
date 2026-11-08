@@ -422,13 +422,15 @@ Dock tetap terlihat
 **Struktur:**
 
 ```text
-Peta rute penuh
-Panel bawah:
+Peta rute penuh (OSM) + titik pengguna berpanah
+Panel bawah ringkas:
+  Handle (ketuk/geser)
   Jarak total · Estimasi waktu
   Langkah aktif (teks besar)
-  Daftar langkah (expand)
-  [Suara: on/off] [Ikuti lokasi]
-Tombol kembali
+  [Suara: on/off]
+Panel bawah terbuka:
+  Semua langkah + atribusi OSM/OSRM
+Tombol kembali · kompas (arah jalan/utara)
 ```
 
 **State:** meminta izin, mencari GPS, menghitung rute, rute siap, GPS gagal,
@@ -441,9 +443,16 @@ rute gagal, offline.
 - Panduan suara opsional; default mati.
 - Saat peta digeser, mode "ikuti lokasi" mati; tombol mengaktifkan lagi.
 - Rute gagal tidak menggambar garis karangan.
+- Panel ringkas hanya menampilkan sampai switch suara; petunjuk arah dan
+  atribusi muncul setelah panel dinaikkan (ketuk handle atau geser ke atas).
+- Peta mengikuti arah hadap perangkat (heading-up): arah jalan selalu di atas,
+  titik pengguna diletakkan sedikit di bawah tengah area peta yang terlihat.
+- Tombol kompas beralih heading-up ↔ utara; memilih heading-up sekaligus
+  mengaktifkan "ikuti lokasi".
 
 **Aksesibilitas:** langkah aktif diumumkan; panel langkah bisa dibaca tanpa peta;
-tombol suara punya state on/off.
+tombol suara punya state on/off; handle panel punya label tampilkan/sembunyikan
+petunjuk arah.
 
 ---
 

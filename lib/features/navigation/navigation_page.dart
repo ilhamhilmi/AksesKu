@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/location/heading_service.dart';
 import '../../core/location/location_service.dart';
 import '../../core/map/geo.dart';
 import '../../core/map/osrm_client.dart';
@@ -29,6 +32,7 @@ class NavigationPage extends StatefulWidget {
     this.category,
     this.locationService,
     this.osrmClient,
+    this.headingService,
   });
 
   final RouteDestination destination;
@@ -39,6 +43,7 @@ class NavigationPage extends StatefulWidget {
   /// Bisa diganti di test.
   final LocationService? locationService;
   final OsrmClient? osrmClient;
+  final HeadingService? headingService;
 
   @override
   State<NavigationPage> createState() => _NavigationPageState();
@@ -46,18 +51,26 @@ class NavigationPage extends StatefulWidget {
 
 enum _RouteStatus { idle, loading, ready, error }
 
-class _NavigationPageState extends State<NavigationPage> {
+class _NavigationPageState extends State<NavigationPage>
+    with SingleTickerProviderStateMixin {
   static const _locationUpdateMeters = 5.0;
   static const _routeRefreshMeters = 150.0;
   static const _offRouteMeters = 60.0;
   static const _offRouteConfirmations = 2;
+  static const _followZoom = 16.0;
+  static const _handleHeight = 48.0;
+  static const _sheetDuration = Duration(milliseconds: 240);
 
   late final LocationService _location =
       widget.locationService ?? const GeolocatorLocationService();
   late final OsrmClient _osrm = widget.osrmClient ?? OsrmClient();
+  late final HeadingService _headingService =
+      widget.headingService ?? CompassHeadingService();
   final _mapController = MapController();
+  late final Ticker _rotationTicker = createTicker(_onRotationTick);
 
   StreamSubscription<LocationFix>? _positionSub;
+  StreamSubscription<double>? _headingSub;
   Timer? _locateTimeout;
   FlutterTts? _tts;
 
@@ -81,16 +94,42 @@ class _NavigationPageState extends State<NavigationPage> {
   bool _tileWarning = false;
   int _tileErrors = 0;
 
+  // Peta mengikuti arah jalan (heading-up) selama pengguna mengikuti lokasi.
+  bool _headingUp = true;
+  double? _compassHeading;
+  DateTime? _compassAt;
+  double? _gpsHeading;
+  double? _routeBearing;
+  double _displayHeading = 0;
+  Duration _lastTick = Duration.zero;
+  final _headingNotifier = ValueNotifier<double?>(null);
+  final _rotationNotifier = ValueNotifier<double>(0);
+
+  // Panel bawah: ringkas sampai switch suara, atau terbuka penuh.
+  bool _panelExpanded = false;
+  final _panelScroll = ScrollController();
+  final _summaryKey = GlobalKey();
+  double _collapsedPanelHeight = 0;
+  double _mapViewportHeight = 0;
+  double _panelDragDy = 0;
+
   @override
   void initState() {
     super.initState();
+    _headingSub = _headingService.headings.listen(_onHeading, onError: (_) {});
     _startLocation();
   }
 
   @override
   void dispose() {
     _positionSub?.cancel();
+    _headingSub?.cancel();
+    _headingService.dispose();
     _locateTimeout?.cancel();
+    _rotationTicker.dispose();
+    _panelScroll.dispose();
+    _headingNotifier.dispose();
+    _rotationNotifier.dispose();
     unawaited(_tts?.stop());
     _mapController.dispose();
     super.dispose();
@@ -174,17 +213,168 @@ class _NavigationPageState extends State<NavigationPage> {
       _locationError = null;
     });
 
-    if (_followUser) {
-      if (_mapReady) {
-        _mapController.move(
-          LatLng(fix.coordinate.latitude, fix.coordinate.longitude),
-          16,
-        );
-      }
-    }
+    _gpsHeading = fix.headingDegrees;
+    _updateRouteBearing(fix.coordinate);
+    _refreshHeadingNotifier();
+
+    if (_followUser) _recenterOnUser();
+    _syncTicker();
 
     _maybeFetchRoute();
     _syncVoice();
+  }
+
+  // ---------------------------------------------------------------- arah peta
+
+  void _onHeading(double heading) {
+    _compassHeading = heading;
+    _compassAt = DateTime.now();
+    _refreshHeadingNotifier();
+    _syncTicker();
+  }
+
+  void _refreshHeadingNotifier() {
+    _headingNotifier.value = _effectiveHeading;
+  }
+
+  /// Arah yang harus menghadap atas layar.
+  ///
+  /// Kompas diutamakan karena tetap bekerja saat pengguna berhenti dan
+  /// memutar ponsel. GPS dipakai bila kompas tidak ada/basi, lalu arah rute
+  /// sebagai cadangan terakhir supaya peta tetap mengikuti jalur.
+  double? get _effectiveHeading {
+    final compass = _compassHeading;
+    final compassAt = _compassAt;
+    if (compass != null &&
+        compassAt != null &&
+        DateTime.now().difference(compassAt) < const Duration(seconds: 5)) {
+      return compass;
+    }
+
+    if (_gpsHeading != null) return _gpsHeading;
+    return _routeBearing;
+  }
+
+  void _updateRouteBearing(Coordinate origin) {
+    final geometry = _route?.geometry;
+    _routeBearing = geometry == null || geometry.length < 2
+        ? null
+        : routeBearingAhead(origin, geometry);
+  }
+
+  /// Jarak vertikal titik pengguna dari tengah peta (negatif = di atas).
+  ///
+  /// Panel bawah menutupi bagian bawah peta, jadi pengguna diletakkan di
+  /// sekitar 62% area peta yang terlihat supaya jalur di depan lebih lapang.
+  double get _anchorOffsetY {
+    final height = _mapViewportHeight;
+    if (height <= 0) return -80;
+
+    final collapsed = _collapsedPanelHeight > 0
+        ? _collapsedPanelHeight
+        : height * 0.42;
+    final visible = math.max(140.0, height - collapsed);
+    return visible * 0.62 - height / 2;
+  }
+
+  double get _behindPixels => math.max(0.0, -_anchorOffsetY);
+
+  void _recenterOnUser() {
+    final origin = _origin;
+    if (origin == null || !_mapReady) return;
+
+    final heading = _effectiveHeading;
+    if (_headingUp && heading != null) {
+      final center = destinationPoint(
+        origin,
+        heading + 180,
+        _behindPixels * metersPerPixel(origin.latitude, _followZoom),
+      );
+      _mapController.move(
+        LatLng(center.latitude, center.longitude),
+        _followZoom,
+      );
+      _applyRotation();
+    } else {
+      _mapController.move(
+        LatLng(origin.latitude, origin.longitude),
+        _followZoom,
+      );
+    }
+  }
+
+  void _applyRotation() {
+    if (!_mapReady) return;
+
+    // flutter_map memakai rotasi searah jarum jam; agar arah jalan menghadap
+    // atas, peta diputar sebesar negatif arah tersebut.
+    final rotation = -_displayHeading;
+    _rotationNotifier.value = rotation;
+    _mapController.rotateAroundPoint(
+      rotation,
+      offset: Offset(0, _anchorOffsetY),
+    );
+  }
+
+  void _syncTicker() {
+    final needed =
+        _mapReady && _followUser && _headingUp && _effectiveHeading != null;
+    if (needed && !_rotationTicker.isActive) {
+      _lastTick = Duration.zero;
+      _rotationTicker.start();
+    }
+  }
+
+  void _stopTicker() {
+    if (_rotationTicker.isActive) _rotationTicker.stop();
+    _lastTick = Duration.zero;
+  }
+
+  void _onRotationTick(Duration elapsed) {
+    final deltaSeconds = (elapsed - _lastTick).inMicroseconds / 1e6;
+    _lastTick = elapsed;
+    if (deltaSeconds <= 0) return;
+
+    final heading = _effectiveHeading;
+    if (heading == null || !_followUser || !_headingUp || !_mapReady) {
+      _stopTicker();
+      return;
+    }
+
+    final difference = (heading - _displayHeading + 540) % 360 - 180;
+    if (difference.abs() < 0.15) {
+      _displayHeading = heading;
+      _applyRotation();
+      _stopTicker();
+      return;
+    }
+
+    // Low-pass per frame supaya jarum kompas tidak membuat peta bergetar.
+    final factor = 1 - math.exp(-deltaSeconds / 0.18);
+    _displayHeading = (_displayHeading + difference * factor + 360) % 360;
+    _applyRotation();
+  }
+
+  void _toggleHeadingMode() {
+    final enabling = !_headingUp;
+    setState(() {
+      _headingUp = enabling;
+      if (enabling) _followUser = true;
+    });
+
+    if (!_mapReady) return;
+
+    if (enabling) {
+      _recenterOnUser();
+      _syncTicker();
+      return;
+    }
+
+    _stopTicker();
+    _displayHeading = 0;
+    _mapController.rotate(0);
+    _rotationNotifier.value = 0;
+    _recenterOnUser();
   }
 
   // ---------------------------------------------------------------- rute
@@ -236,10 +426,17 @@ class _NavigationPageState extends State<NavigationPage> {
     setState(() {
       _route = route;
       _routeStatus = _RouteStatus.ready;
-      if (isFirstRoute) _followUser = false;
     });
 
-    if (isFirstRoute) _fitRoute(route);
+    _updateRouteBearing(origin);
+    _refreshHeadingNotifier();
+
+    if (isFirstRoute && !_followUser) {
+      _fitRoute(route);
+    } else if (_followUser) {
+      _recenterOnUser();
+    }
+    _syncTicker();
     _syncVoice();
   }
 
@@ -249,6 +446,9 @@ class _NavigationPageState extends State<NavigationPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_mapReady) return;
       final height = MediaQuery.sizeOf(context).height;
+      final bottom =
+          (_collapsedPanelHeight > 0 ? _collapsedPanelHeight : height * 0.44) +
+          16;
       _mapController.fitCamera(
         CameraFit.coordinates(
           coordinates: [
@@ -256,7 +456,7 @@ class _NavigationPageState extends State<NavigationPage> {
               LatLng(point.latitude, point.longitude),
           ],
           // Sisakan ruang untuk panel bawah supaya rute tidak tertutup.
-          padding: EdgeInsets.fromLTRB(40, 40, 40, height * 0.52),
+          padding: EdgeInsets.fromLTRB(40, 40, 40, bottom),
           maxZoom: 17,
         ),
       );
@@ -271,9 +471,8 @@ class _NavigationPageState extends State<NavigationPage> {
     }
 
     setState(() => _followUser = true);
-    if (_mapReady) {
-      _mapController.move(LatLng(origin.latitude, origin.longitude), 16);
-    }
+    _recenterOnUser();
+    _syncTicker();
   }
 
   // ---------------------------------------------------------------- progres
@@ -407,7 +606,10 @@ class _NavigationPageState extends State<NavigationPage> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final panelHeight = math.min(constraints.maxHeight * 0.54, 460.0);
+          // Tinggi body dipakai untuk menempatkan titik pengguna di area peta
+          // yang tidak tertutup panel.
+          _mapViewportHeight = constraints.maxHeight;
+
           return Stack(
             children: [
               Positioned.fill(child: _buildMap()),
@@ -415,8 +617,7 @@ class _NavigationPageState extends State<NavigationPage> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                height: panelHeight,
-                child: _buildPanel(),
+                child: _buildPanel(constraints.maxHeight * 0.9),
               ),
             ],
           );
@@ -444,18 +645,14 @@ class _NavigationPageState extends State<NavigationPage> {
             ),
             onMapReady: () {
               _mapReady = true;
-              final origin = _origin;
-              if (_followUser && origin != null) {
-                _mapController.move(
-                  LatLng(origin.latitude, origin.longitude),
-                  16,
-                );
-              }
+              _recenterOnUser();
+              _syncTicker();
             },
             onPositionChanged: (camera, hasGesture) {
-              if (hasGesture && _followUser) {
-                setState(() => _followUser = false);
-              }
+              if (!hasGesture || !_followUser) return;
+
+              _stopTicker();
+              setState(() => _followUser = false);
             },
           ),
           children: [
@@ -514,11 +711,11 @@ class _NavigationPageState extends State<NavigationPage> {
                 if (origin != null)
                   Marker(
                     point: LatLng(origin.latitude, origin.longitude),
-                    width: 36,
-                    height: 36,
+                    width: 44,
+                    height: 44,
                     child: Semantics(
                       label: 'Lokasi Anda',
-                      child: const _UserDot(),
+                      child: _UserDot(heading: _headingNotifier),
                     ),
                   ),
               ],
@@ -534,20 +731,33 @@ class _NavigationPageState extends State<NavigationPage> {
             failed: _locationError != null && _origin == null,
           ),
         ),
-        if (_origin != null && !_followUser)
-          Positioned(
-            right: AppSpacing.md,
-            top: AppSpacing.md,
-            child: _FollowButton(onPressed: _followLocation),
+        Positioned(
+          right: AppSpacing.md,
+          top: AppSpacing.md,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (_origin != null && !_followUser) ...[
+                _FollowButton(onPressed: _followLocation),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              _CompassButton(
+                headingUp: _headingUp,
+                rotation: _rotationNotifier,
+                onPressed: _toggleHeadingMode,
+              ),
+            ],
           ),
+        ),
       ],
     );
   }
 
-  Widget _buildPanel() {
+  Widget _buildPanel(double maxHeight) {
     final theme = Theme.of(context);
     final progress = _progress;
     final route = _route;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     final remainingLabel = progress != null
         ? formatRouteDistance(progress.remainingMeters)
@@ -560,39 +770,88 @@ class _NavigationPageState extends State<NavigationPage> {
         ? formatRouteDuration(route.durationSeconds)
         : '—';
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.canvas,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.sheet),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1F000000),
-            blurRadius: 24,
-            offset: Offset(0, -6),
-          ),
-        ],
-      ),
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.page,
-          AppSpacing.sm,
-          AppSpacing.page,
-          AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+    final summary = _buildSummary(
+      theme,
+      progress,
+      route,
+      remainingLabel,
+      durationLabel,
+    );
+
+    final content = _panelExpanded
+        ? SizedBox(
+            height: maxHeight,
+            child: SingleChildScrollView(
+              controller: _panelScroll,
+              padding: EdgeInsets.only(bottom: AppSpacing.xl + bottomInset),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildHandle(),
+                  summary,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      AppSpacing.md,
+                      AppSpacing.page,
+                      0,
+                    ),
+                    child: _buildSteps(theme, progress, route),
+                  ),
+                ],
               ),
             ),
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHandle(),
+              summary,
+              SizedBox(height: AppSpacing.lg + bottomInset),
+            ],
+          );
+
+    _scheduleSummaryMeasure();
+
+    return AnimatedSize(
+      duration: _sheetDuration,
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Container(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        clipBehavior: Clip.antiAlias,
+        decoration: const BoxDecoration(
+          color: AppColors.canvas,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.sheet),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x1F000000),
+              blurRadius: 24,
+              offset: Offset(0, -6),
+            ),
+          ],
+        ),
+        child: content,
+      ),
+    );
+  }
+
+  Widget _buildSummary(
+    ThemeData theme,
+    _NavigationProgress? progress,
+    WalkingRoute? route,
+    String remainingLabel,
+    String durationLabel,
+  ) {
+    return Padding(
+      key: _summaryKey,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -690,43 +949,136 @@ class _NavigationPageState extends State<NavigationPage> {
               ),
             ),
           ),
-
-          const SizedBox(height: AppSpacing.md),
-          Text('Petunjuk arah', style: theme.textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-
-          if (route != null && route.steps.isNotEmpty)
-            for (var index = 0; index < route.steps.length; index++)
-              _StepTile(
-                index: index,
-                step: route.steps[index],
-                active: progress?.activeStepIndex == index,
-                done: progress != null && index < progress.activeStepIndex,
-                distanceToNext: progress?.distanceToNextManeuver,
-              )
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-              child: Text(
-                'Petunjuk arah muncul setelah lokasi perangkat terbaca dan '
-                'rute berhasil dihitung.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.inkMuted,
-                ),
-              ),
-            ),
-
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'Peta © OpenStreetMap contributors · rute OSRM',
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: AppColors.inkMuted,
-              letterSpacing: 0,
-            ),
-          ),
         ],
       ),
     );
+  }
+
+  Widget _buildSteps(
+    ThemeData theme,
+    _NavigationProgress? progress,
+    WalkingRoute? route,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Petunjuk arah', style: theme.textTheme.titleMedium),
+        const SizedBox(height: AppSpacing.sm),
+
+        if (route != null && route.steps.isNotEmpty)
+          for (var index = 0; index < route.steps.length; index++)
+            _StepTile(
+              index: index,
+              step: route.steps[index],
+              active: progress?.activeStepIndex == index,
+              done: progress != null && index < progress.activeStepIndex,
+              distanceToNext: progress?.distanceToNextManeuver,
+            )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Text(
+              'Petunjuk arah muncul setelah lokasi perangkat terbaca dan '
+              'rute berhasil dihitung.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.inkMuted,
+              ),
+            ),
+          ),
+
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          'Peta © OpenStreetMap contributors · rute OSRM',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: AppColors.inkMuted,
+            letterSpacing: 0,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHandle() {
+    return Semantics(
+      button: true,
+      label: _panelExpanded
+          ? 'Sembunyikan petunjuk arah'
+          : 'Tampilkan petunjuk arah',
+      hint: 'Geser panel ke atas atau ke bawah',
+      child: GestureDetector(
+        key: const ValueKey('navigation-sheet-handle'),
+        behavior: HitTestBehavior.opaque,
+        onTap: _togglePanel,
+        onVerticalDragUpdate: (details) => _panelDragDy += details.delta.dy,
+        onVerticalDragCancel: () => _panelDragDy = 0,
+        onVerticalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          if (_panelDragDy < -24 || velocity < -250) {
+            _setPanelExpanded(true);
+          } else if (_panelDragDy > 24 || velocity > 250) {
+            _setPanelExpanded(false);
+          }
+          _panelDragDy = 0;
+        },
+        child: SizedBox(
+          height: _handleHeight,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.line,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Icon(
+                _panelExpanded
+                    ? Icons.keyboard_arrow_down_rounded
+                    : Icons.keyboard_arrow_up_rounded,
+                size: 18,
+                color: AppColors.inkMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Ukur tinggi ringkasan supaya titik pengguna tetap di area peta yang
+  /// terlihat, berapa pun tinggi kartu error/warning saat itu.
+  void _scheduleSummaryMeasure() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final box = _summaryKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+
+      final total =
+          box.size.height +
+          _handleHeight +
+          AppSpacing.lg +
+          MediaQuery.paddingOf(context).bottom;
+      if ((total - _collapsedPanelHeight).abs() < 1) return;
+
+      setState(() => _collapsedPanelHeight = total);
+      if (_followUser) _recenterOnUser();
+    });
+  }
+
+  void _togglePanel() => _setPanelExpanded(!_panelExpanded);
+
+  void _setPanelExpanded(bool expanded) {
+    if (_panelExpanded == expanded) return;
+
+    if (!expanded && _panelScroll.hasClients) {
+      _panelScroll.jumpTo(0);
+    }
+    setState(() => _panelExpanded = expanded);
   }
 
   Widget _buildLocationError(ThemeData theme) {
@@ -993,6 +1345,52 @@ class _FollowButton extends StatelessWidget {
   }
 }
 
+class _CompassButton extends StatelessWidget {
+  const _CompassButton({
+    required this.headingUp,
+    required this.rotation,
+    required this.onPressed,
+  });
+
+  final bool headingUp;
+  final ValueListenable<double> rotation;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = headingUp ? AppColors.primary700 : AppColors.inkMuted;
+
+    return Semantics(
+      button: true,
+      label: headingUp
+          ? 'Mode arah jalan aktif. Ketuk untuk mode utara.'
+          : 'Mode utara aktif. Ketuk untuk mengikuti arah jalan.',
+      child: Material(
+        color: AppColors.surface,
+        elevation: 2,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: ValueListenableBuilder<double>(
+                valueListenable: rotation,
+                builder: (context, degrees, _) => Transform.rotate(
+                  angle: degrees * math.pi / 180,
+                  child: Icon(Icons.explore_rounded, size: 22, color: color),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DestinationPin extends StatelessWidget {
   const _DestinationPin({this.category});
 
@@ -1024,22 +1422,57 @@ class _DestinationPin extends StatelessWidget {
   }
 }
 
+/// Titik pengguna: bulatan biru dengan panah arah hadap.
+///
+/// Panah hanya perlu diputar sebesar arah hadap karena flutter_map sudah
+/// memutar seluruh layer penanda mengikuti rotasi peta. Hasilnya, saat peta
+/// mode arah jalan, panah selalu menghadap atas layar.
 class _UserDot extends StatelessWidget {
-  const _UserDot();
+  const _UserDot({required this.heading});
+
+  /// Arah hadap pengguna dalam derajat (0 = utara).
+  final ValueListenable<double?> heading;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Container(
-        width: 20,
-        height: 20,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-          color: _routeBlue,
+          color: _routeBlue.withValues(alpha: 0.16),
           shape: BoxShape.circle,
-          border: Border.all(color: AppColors.white, width: 3),
-          boxShadow: const [
-            BoxShadow(color: Color(0x332563EB), blurRadius: 8, spreadRadius: 2),
-          ],
+        ),
+        child: Center(
+          child: ValueListenableBuilder<double?>(
+            valueListenable: heading,
+            builder: (context, headingDegrees, _) => Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: _routeBlue,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.white, width: 3),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x332563EB),
+                    blurRadius: 8,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
+              child: headingDegrees == null
+                  ? null
+                  : Transform.rotate(
+                      angle: headingDegrees * math.pi / 180,
+                      child: const Icon(
+                        Icons.navigation_rounded,
+                        size: 14,
+                        color: AppColors.white,
+                      ),
+                    ),
+            ),
+          ),
         ),
       ),
     );

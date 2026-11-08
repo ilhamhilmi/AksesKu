@@ -124,3 +124,96 @@ RouteLocation? locateOnRoute(Coordinate point, List<Coordinate> geometry) {
 double distanceAlongRoute(Coordinate point, List<Coordinate> geometry) {
   return locateOnRoute(point, geometry)?.distanceAlongMeters ?? 0;
 }
+
+/// Arah awal dari [from] ke [to] dalam derajat (0 = utara, searah jarum jam).
+double bearingDegrees(Coordinate from, Coordinate to) {
+  final lat1 = _toRadians(from.latitude);
+  final lat2 = _toRadians(to.latitude);
+  final deltaLon = _toRadians(to.longitude - from.longitude);
+
+  final y = math.sin(deltaLon) * math.cos(lat2);
+  final x =
+      math.cos(lat1) * math.sin(lat2) -
+      math.sin(lat1) * math.cos(lat2) * math.cos(deltaLon);
+
+  final degrees = math.atan2(y, x) * 180 / math.pi;
+  return (degrees % 360 + 360) % 360;
+}
+
+/// Titik sejauh [distanceMeters] dari [from] pada arah [bearingDegrees].
+Coordinate destinationPoint(
+  Coordinate from,
+  double bearingDegrees,
+  double distanceMeters,
+) {
+  const earthRadius = 6371000.0;
+  final angular = distanceMeters / earthRadius;
+  final theta = _toRadians(bearingDegrees);
+  final lat1 = _toRadians(from.latitude);
+  final lon1 = _toRadians(from.longitude);
+
+  final lat2 = math.asin(
+    math.sin(lat1) * math.cos(angular) +
+        math.cos(lat1) * math.sin(angular) * math.cos(theta),
+  );
+  final lon2 =
+      lon1 +
+      math.atan2(
+        math.sin(theta) * math.sin(angular) * math.cos(lat1),
+        math.cos(angular) - math.sin(lat1) * math.sin(lat2),
+      );
+
+  return Coordinate(
+    latitude: lat2 * 180 / math.pi,
+    longitude: (lon2 * 180 / math.pi + 540) % 360 - 180,
+  );
+}
+
+/// Perkiraan ukuran satu piksel peta dalam meter pada [zoom] tertentu.
+double metersPerPixel(double latitude, double zoom) {
+  const earthCircumference = 40075016.686;
+  return earthCircumference *
+      math.cos(_toRadians(latitude)) /
+      (256 * math.pow(2, zoom));
+}
+
+/// Arah rute beberapa meter di depan [point], untuk memutar peta saat kompas
+/// tidak tersedia. `null` bila rute terlalu pendek.
+double? routeBearingAhead(
+  Coordinate point,
+  List<Coordinate> geometry, {
+  double lookAheadMeters = 25,
+}) {
+  if (geometry.length < 2) return null;
+
+  final location = locateOnRoute(point, geometry);
+  if (location == null) return null;
+
+  final targetAlong = location.distanceAlongMeters + lookAheadMeters;
+  var cumulative = 0.0;
+
+  for (var index = 0; index < geometry.length - 1; index++) {
+    final segmentLength = haversineMeters(geometry[index], geometry[index + 1]);
+    if (segmentLength <= 0) continue;
+
+    if (cumulative + segmentLength >= targetAlong) {
+      final ratio = ((targetAlong - cumulative) / segmentLength).clamp(
+        0.0,
+        1.0,
+      );
+      final target = Coordinate(
+        latitude:
+            geometry[index].latitude +
+            (geometry[index + 1].latitude - geometry[index].latitude) * ratio,
+        longitude:
+            geometry[index].longitude +
+            (geometry[index + 1].longitude - geometry[index].longitude) * ratio,
+      );
+      return bearingDegrees(point, target);
+    }
+
+    cumulative += segmentLength;
+  }
+
+  return bearingDegrees(geometry[geometry.length - 2], geometry.last);
+}

@@ -41,6 +41,40 @@ void main() {
     test('rute kosong mengembalikan null', () {
       expect(locateOnRoute(start, const []), isNull);
     });
+
+    test('bearingDegrees memberi arah mata angin utama', () {
+      const north = Coordinate(latitude: -6.209000, longitude: 106.900000);
+      const east = Coordinate(latitude: -6.210000, longitude: 106.901000);
+      const south = Coordinate(latitude: -6.211000, longitude: 106.900000);
+
+      expect(bearingDegrees(start, north), closeTo(0, 0.5));
+      expect(bearingDegrees(start, east), closeTo(90, 0.5));
+      expect(bearingDegrees(start, south), closeTo(180, 0.5));
+    });
+
+    test('destinationPoint memindahkan titik sesuai jarak', () {
+      final moved = destinationPoint(start, 90, 1000);
+
+      expect(haversineMeters(start, moved), closeTo(1000, 1));
+      expect(bearingDegrees(start, moved), closeTo(90, 0.5));
+    });
+
+    test('metersPerPixel mengecil saat zoom bertambah', () {
+      final zoom16 = metersPerPixel(0, 16);
+      final zoom18 = metersPerPixel(0, 18);
+
+      expect(zoom16, greaterThan(1));
+      expect(zoom16, lessThan(3));
+      expect(zoom18, closeTo(zoom16 / 4, 0.001));
+    });
+
+    test('routeBearingAhead mengikuti arah segmen berikutnya', () {
+      final bearing = routeBearingAhead(start, [start, middle, end]);
+
+      expect(bearing, isNotNull);
+      expect(bearing!, greaterThan(100));
+      expect(bearing, lessThan(170));
+    });
   });
 
   group('format rute', () {

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:hci_flutter/core/location/heading_service.dart';
 import 'package:hci_flutter/core/location/location_service.dart';
 import 'package:hci_flutter/core/map/osrm_client.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
@@ -81,10 +84,25 @@ class _FakeOsrmClient extends OsrmClient {
   }
 }
 
+class _FakeHeadingService implements HeadingService {
+  final _controller = StreamController<double>.broadcast();
+
+  void emit(double heading) => _controller.add(heading);
+
+  @override
+  Stream<double> get headings => _controller.stream;
+
+  @override
+  void dispose() {
+    unawaited(_controller.close());
+  }
+}
+
 Future<void> pumpNavigation(
   WidgetTester tester, {
   required LocationService locationService,
   required OsrmClient osrmClient,
+  HeadingService? headingService,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -98,6 +116,7 @@ Future<void> pumpNavigation(
         category: PlaceCategory.ibadah,
         locationService: locationService,
         osrmClient: osrmClient,
+        headingService: headingService ?? _FakeHeadingService(),
       ),
     ),
   );
@@ -111,7 +130,7 @@ Future<void> settleNavigation(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('menampilkan rute, jarak, estimasi, dan petunjuk arah', (
+  testWidgets('panel ringkas menampilkan ringkasan sampai switch suara', (
     tester,
   ) async {
     final osrm = _FakeOsrmClient(_route);
@@ -138,15 +157,103 @@ void main() {
     expect(find.textContaining('menit'), findsWidgets);
     expect(find.text('Panduan suara'), findsOneWidget);
 
-    // Daftar petunjuk ada di bawah panel, jadi perlu di-scroll dulu.
-    await tester.scrollUntilVisible(
-      find.textContaining('OpenStreetMap'),
-      200,
-      scrollable: find.byType(Scrollable).first,
+    // Switch suara harus terlihat penuh tanpa membuka panel.
+    final voiceBottom = tester.getRect(find.text('Panduan suara')).bottom;
+    expect(voiceBottom, lessThan(844));
+
+    // Petunjuk arah dan atribusi masih tersembunyi di panel ringkas.
+    expect(find.text('Petunjuk arah'), findsNothing);
+    expect(find.text('Belok kiri ke Jalan Mawar.'), findsNothing);
+    expect(find.textContaining('OpenStreetMap'), findsNothing);
+
+    // Tombol kompas tersedia meski panel tertutup.
+    expect(find.byIcon(Icons.explore_rounded), findsOneWidget);
+  });
+
+  testWidgets('ketuk handle membuka lalu menutup petunjuk arah', (
+    tester,
+  ) async {
+    await pumpNavigation(
+      tester,
+      locationService: _FakeLocationService(
+        fixes: const [LocationFix(coordinate: _origin, accuracyMeters: 8)],
+      ),
+      osrmClient: _FakeOsrmClient(_route),
     );
+    await settleNavigation(tester);
+
+    await tester.tap(find.byKey(const ValueKey('navigation-sheet-handle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Petunjuk arah'), findsOneWidget);
     expect(find.text('Belok kiri ke Jalan Mawar.'), findsOneWidget);
     expect(find.text('Tiba di tujuan.'), findsOneWidget);
     expect(find.textContaining('OpenStreetMap'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('navigation-sheet-handle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Petunjuk arah'), findsNothing);
+    expect(find.textContaining('OpenStreetMap'), findsNothing);
+    expect(find.text('Panduan suara'), findsOneWidget);
+  });
+
+  testWidgets('geser handle ke atas membuka panel', (tester) async {
+    await pumpNavigation(
+      tester,
+      locationService: _FakeLocationService(
+        fixes: const [LocationFix(coordinate: _origin, accuracyMeters: 8)],
+      ),
+      osrmClient: _FakeOsrmClient(_route),
+    );
+    await settleNavigation(tester);
+
+    await tester.drag(
+      find.byKey(const ValueKey('navigation-sheet-handle')),
+      const Offset(0, -80),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Petunjuk arah'), findsOneWidget);
+  });
+
+  testWidgets('tombol kompas beralih mode arah jalan dan utara', (
+    tester,
+  ) async {
+    final heading = _FakeHeadingService();
+
+    await pumpNavigation(
+      tester,
+      locationService: _FakeLocationService(
+        fixes: const [LocationFix(coordinate: _origin, accuracyMeters: 8)],
+      ),
+      osrmClient: _FakeOsrmClient(_route),
+      headingService: heading,
+    );
+    await settleNavigation(tester);
+
+    heading.emit(90);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(
+      find.bySemanticsLabel('Mode arah jalan aktif. Ketuk untuk mode utara.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byIcon(Icons.explore_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(
+      find.bySemanticsLabel(
+        'Mode utara aktif. Ketuk untuk mengikuti arah jalan.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('izin lokasi ditolak menampilkan pesan dan tombol coba lagi', (
@@ -195,6 +302,7 @@ void main() {
                       destination: _destination,
                       locationService: _FakeLocationService(),
                       osrmClient: _FakeOsrmClient(_route),
+                      headingService: _FakeHeadingService(),
                     ),
                   ),
                 ),
