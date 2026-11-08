@@ -203,7 +203,7 @@ class _Cover extends StatelessWidget {
       image: true,
       label: 'Foto ${post.placeName}',
       child: AspectRatio(
-        aspectRatio: 16 / 9,
+        aspectRatio: 4 / 3,
         child: Stack(
           fit: StackFit.expand,
           children: [
