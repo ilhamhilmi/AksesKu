@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
-import '../auth/login_page.dart';
 import '../create/create_page.dart';
 import '../home/home_page.dart';
+import '../profile/profile_page.dart';
 import '../search/search_page.dart';
 
 class _DockItem {
@@ -66,13 +66,6 @@ class _DockShellState extends State<DockShell> {
 
   void _select(int index) {
     if (index == _selectedIndex) return;
-    // Profil belum punya halaman; tab ini membuka Masuk dulu.
-    if (index == 4) {
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (context) => const LoginPage()));
-      return;
-    }
     setState(() => _selectedIndex = index);
   }
 
@@ -93,7 +86,8 @@ class _DockShellState extends State<DockShell> {
     0 => HomePage(repository: widget.placeRepository),
     1 => SearchPage(repository: widget.placeRepository),
     2 => CreatePage(active: _selectedIndex == 2),
-    _ => const ColoredBox(color: AppColors.canvas, child: SizedBox.expand()),
+    3 => const ColoredBox(color: AppColors.canvas, child: SizedBox.expand()),
+    _ => ProfilePage(repository: widget.placeRepository),
   };
 
   Widget _buildDock() {

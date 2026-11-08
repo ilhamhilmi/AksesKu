@@ -42,4 +42,19 @@ class Post {
 
   /// Galeri untuk carousel di halaman detail.
   List<String> get gallery => [coverImageUrl, ...imageUrls];
+
+  Post withLikeCount(int value) => Post(
+    id: id,
+    placeName: placeName,
+    posterName: posterName,
+    category: category,
+    story: story,
+    coverImageUrl: coverImageUrl,
+    likeCount: value,
+    facilities: facilities,
+    postedAt: postedAt,
+    imageUrls: imageUrls,
+    latitude: latitude,
+    longitude: longitude,
+  );
 }

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/auth/profile_bootstrap.dart';
+import '../../core/config/env.dart';
 import '../../design_system/app_tokens.dart';
 import 'auth_scaffold.dart';
 import 'auth_validators.dart';
 import 'register_page.dart';
 
-/// Halaman Masuk. Belum tersambung ke backend; submit baru memvalidasi form.
+/// Halaman Masuk. Submit memakai Supabase Auth.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -19,6 +22,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -27,21 +31,61 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_loading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     FocusScope.of(context).unfocus();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Masuk belum tersambung ke backend.')),
+    if (!Env.hasSupabaseConfig) {
+      _showMessage('Database belum dikonfigurasi.');
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      final client = Supabase.instance.client;
+      await client.auth.signInWithPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
       );
+      await ensureProfile(client);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      _showMessage(_authMessage(error));
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Masuk belum berhasil. Periksa koneksi.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _openRegister() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (context) => const RegisterPage()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (context) => const RegisterPage()));
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _authMessage(AuthException error) {
+    final message = error.message.toLowerCase();
+    if (message.contains('invalid login credentials')) {
+      return 'Email atau kata sandi salah.';
+    }
+    if (message.contains('email not confirmed')) {
+      return 'Email belum dikonfirmasi. Cek kotak masuk.';
+    }
+    if (message.contains('too many requests')) {
+      return 'Terlalu banyak percobaan. Coba lagi nanti.';
+    }
+    return 'Masuk belum berhasil. Coba lagi.';
   }
 
   @override
@@ -92,7 +136,16 @@ class _LoginPageState extends State<LoginPage> {
                 validator: validatePassword,
               ),
               const SizedBox(height: AppSpacing.xl),
-              FilledButton(onPressed: _submit, child: const Text('Masuk')),
+              FilledButton(
+                onPressed: _loading ? null : _submit,
+                child: _loading
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Masuk'),
+              ),
             ],
           ),
         ),

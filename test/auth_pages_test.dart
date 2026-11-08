@@ -74,7 +74,7 @@ void main() {
 
     expect(find.text('Format email tidak valid.'), findsOneWidget);
     expect(find.text('Kata sandi minimal 8 karakter.'), findsOneWidget);
-    expect(find.text('Masuk belum tersambung ke backend.'), findsNothing);
+    expect(find.text('Database belum dikonfigurasi.'), findsNothing);
   });
 
   testWidgets('footer Masuk membuka halaman Daftar', (tester) async {
@@ -112,17 +112,14 @@ void main() {
       find.text('Setujui kebijakan privasi dan ketentuan untuk melanjutkan.'),
       findsOneWidget,
     );
-    expect(find.text('Pendaftaran belum tersambung ke backend.'), findsNothing);
+    expect(find.text('Database belum dikonfigurasi.'), findsNothing);
 
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'Daftar'));
     await tester.pump();
 
-    expect(
-      find.text('Pendaftaran belum tersambung ke backend.'),
-      findsOneWidget,
-    );
+    expect(find.text('Database belum dikonfigurasi.'), findsOneWidget);
   });
 
   testWidgets('konfirmasi kata sandi harus sama', (tester) async {

@@ -25,6 +25,7 @@ class _HomePageState extends State<HomePage> {
   final _scrollController = ScrollController();
   final _posts = <Post>[];
   final _likedIds = <String>{};
+  final _likePending = <String>{};
 
   bool _loading = true;
   bool _loadingMore = false;
@@ -66,6 +67,7 @@ class _HomePageState extends State<HomePage> {
         _error = null;
         _loading = false;
       });
+      await _syncLikedIds(posts, replace: true);
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       setState(() => _loading = false);
@@ -99,6 +101,7 @@ class _HomePageState extends State<HomePage> {
         _hasMore = posts.length == _pageSize;
         _loadingMore = false;
       });
+      await _syncLikedIds(posts);
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       setState(() => _loadingMore = false);
@@ -111,10 +114,89 @@ class _HomePageState extends State<HomePage> {
     if (_scrollController.position.extentAfter < 400) _loadMore();
   }
 
-  void _toggleLike(String id) {
+  Future<void> _syncLikedIds(
+    Iterable<Post> posts, {
+    bool replace = false,
+  }) async {
+    final repository = widget.repository;
+    if (repository == null || posts.isEmpty) return;
+
+    final liked = await repository.fetchLikedPlaceIds(posts.map((p) => p.id));
+    if (!mounted) return;
     setState(() {
-      if (!_likedIds.remove(id)) _likedIds.add(id);
+      if (replace) _likedIds.clear();
+      _likedIds.addAll(liked);
     });
+  }
+
+  Future<void> _toggleLike(Post post) async {
+    final repository = widget.repository;
+    if (repository == null) {
+      setState(() {
+        if (!_likedIds.remove(post.id)) _likedIds.add(post.id);
+      });
+      return;
+    }
+    if (_likePending.contains(post.id)) return;
+
+    final current = _posts.firstWhere(
+      (item) => item.id == post.id,
+      orElse: () => post,
+    );
+    final wasLiked = _likedIds.contains(post.id);
+    final beforeCount = current.likeCount;
+
+    setState(() {
+      _likePending.add(post.id);
+      if (wasLiked) {
+        _likedIds.remove(post.id);
+      } else {
+        _likedIds.add(post.id);
+      }
+      _setLikeCount(post.id, beforeCount + (wasLiked ? -1 : 1));
+    });
+
+    try {
+      final result = await repository.toggleLike(post.id);
+      if (!mounted) return;
+      setState(() {
+        if (result.liked) {
+          _likedIds.add(post.id);
+        } else {
+          _likedIds.remove(post.id);
+        }
+        _setLikeCount(post.id, result.likeCount);
+      });
+    } on AuthRequiredException {
+      if (!mounted) return;
+      setState(() {
+        if (wasLiked) {
+          _likedIds.add(post.id);
+        } else {
+          _likedIds.remove(post.id);
+        }
+        _setLikeCount(post.id, beforeCount);
+      });
+      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+    } on PlaceDataException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (wasLiked) {
+          _likedIds.add(post.id);
+        } else {
+          _likedIds.remove(post.id);
+        }
+        _setLikeCount(post.id, beforeCount);
+      });
+      _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _likePending.remove(post.id));
+    }
+  }
+
+  void _setLikeCount(String id, int count) {
+    final index = _posts.indexWhere((post) => post.id == id);
+    if (index >= 0) _posts[index] = _posts[index].withLikeCount(count);
   }
 
   void _showMessage(String message) {
@@ -130,13 +212,14 @@ class _HomePageState extends State<HomePage> {
           post: post,
           repository: widget.repository,
           initiallyLiked: _likedIds.contains(post.id),
-          onLikeChanged: (liked) {
+          onLikeChanged: (liked, likeCount) {
             setState(() {
               if (liked) {
                 _likedIds.add(post.id);
               } else {
                 _likedIds.remove(post.id);
               }
+              _setLikeCount(post.id, likeCount);
             });
           },
         ),
@@ -244,7 +327,7 @@ class _HomePageState extends State<HomePage> {
           return PostCard(
             post: post,
             isLiked: _likedIds.contains(post.id),
-            onLike: () => _toggleLike(post.id),
+            onLike: () => _toggleLike(post),
             onDetail: () => _openDetail(post),
             onNavigate: () => openNavigationForPost(context, post),
           );

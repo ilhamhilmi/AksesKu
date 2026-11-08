@@ -7,8 +7,63 @@ import '../../models/post.dart';
 /// Urutan hasil pencarian.
 enum PostSort { newest, oldest, mostHelpful }
 
+/// User Supabase Auth yang sedang masuk.
+class AuthUser {
+  const AuthUser({
+    required this.id,
+    required this.name,
+    required this.username,
+    this.avatarUrl,
+  });
+
+  final String id;
+  final String name;
+  final String username;
+  final String? avatarUrl;
+}
+
+class LikeResult {
+  const LikeResult({required this.liked, required this.likeCount});
+
+  final bool liked;
+  final int likeCount;
+}
+
+class UserPostThumb {
+  const UserPostThumb({
+    required this.id,
+    required this.coverUrl,
+    required this.likeCount,
+  });
+
+  final String id;
+  final String coverUrl;
+  final int likeCount;
+}
+
+class UserProfileData {
+  const UserProfileData({
+    required this.name,
+    this.avatarUrl,
+    this.posts = const [],
+  });
+
+  final String name;
+  final String? avatarUrl;
+  final List<UserPostThumb> posts;
+
+  int get postCount => posts.length;
+  int get totalLikes => posts.fold(0, (total, post) => total + post.likeCount);
+}
+
+class AuthRequiredException implements Exception {
+  const AuthRequiredException();
+}
+
 /// Akses baca tempat dari Supabase.
 abstract interface class PlaceRepository {
+  AuthUser? get currentUser;
+
   Future<List<Post>> fetchFeed({
     Set<PlaceCategory> categories,
     Set<Facility> facilities,
@@ -19,6 +74,12 @@ abstract interface class PlaceRepository {
   });
 
   Future<List<String>> fetchPhotoUrls(String placeId);
+
+  Future<UserProfileData> fetchUserProfile(String userId);
+
+  Future<LikeResult> toggleLike(String placeId);
+
+  Future<Set<String>> fetchLikedPlaceIds(Iterable<String> placeIds);
 }
 
 class PlaceDataException implements Exception {
@@ -34,6 +95,113 @@ class SupabasePlaceRepository implements PlaceRepository {
   const SupabasePlaceRepository(this._client);
 
   final SupabaseClient _client;
+
+  @override
+  AuthUser? get currentUser {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+
+    final metadata = user.userMetadata ?? const {};
+    final email = user.email ?? '';
+    final emailName = email.split('@').first;
+    final name = (metadata['name'] as String?)?.trim();
+    final username = (metadata['username'] as String?)?.trim();
+    final avatarUrl = (metadata['avatar_url'] as String?)?.trim();
+
+    final fallbackName = emailName.isEmpty ? 'Pengguna Rangkul' : emailName;
+
+    return AuthUser(
+      id: user.id,
+      name: name == null || name.isEmpty ? fallbackName : name,
+      username: username == null || username.isEmpty ? fallbackName : username,
+      avatarUrl: avatarUrl == null || avatarUrl.isEmpty ? null : avatarUrl,
+    );
+  }
+
+  @override
+  Future<UserProfileData> fetchUserProfile(String userId) async {
+    try {
+      final profile = await _client
+          .from('profiles')
+          .select('name, avatar_url')
+          .eq('id', userId)
+          .maybeSingle();
+      // shortcut: maksimal 100 postingan per profil; ganti ke count + paging
+      // kalau jumlah postingan pengguna sudah besar.
+      final rows = await _client
+          .from('place_feed')
+          .select('id, cover_url, like_count')
+          .eq('created_by', userId)
+          .order('created_at', ascending: false)
+          .limit(100);
+
+      return UserProfileData(
+        name: profile?['name'] as String? ?? '',
+        avatarUrl: profile?['avatar_url'] as String?,
+        posts: [
+          for (final row in rows)
+            UserPostThumb(
+              id: row['id'] as String,
+              coverUrl: row['cover_url'] as String? ?? '',
+              likeCount: (row['like_count'] as num?)?.toInt() ?? 0,
+            ),
+        ],
+      );
+    } on PostgrestException {
+      throw const PlaceDataException('Gagal memuat profil. Coba lagi.');
+    } catch (_) {
+      throw const PlaceDataException('Gagal memuat profil. Periksa koneksi.');
+    }
+  }
+
+  @override
+  Future<LikeResult> toggleLike(String placeId) async {
+    if (_client.auth.currentUser == null) {
+      throw const AuthRequiredException();
+    }
+
+    try {
+      final data = await _client.rpc(
+        'toggle_place_like',
+        params: {'p_place_id': placeId},
+      );
+      final result = (data as Map).cast<String, dynamic>();
+      return LikeResult(
+        liked: result['liked'] as bool? ?? false,
+        likeCount: (result['like_count'] as num?)?.toInt() ?? 0,
+      );
+    } on PostgrestException catch (error) {
+      if (error.code == '42501') throw const AuthRequiredException();
+      if (error.code == 'P0002') {
+        throw const PlaceDataException('Postingan ini tidak tersedia.');
+      }
+      throw const PlaceDataException('Gagal menyimpan suka. Coba lagi.');
+    } catch (_) {
+      throw const PlaceDataException(
+        'Gagal menyimpan suka. Periksa koneksi lalu coba lagi.',
+      );
+    }
+  }
+
+  @override
+  Future<Set<String>> fetchLikedPlaceIds(Iterable<String> placeIds) async {
+    final ids = placeIds.toList();
+    if (ids.isEmpty || _client.auth.currentUser == null) return {};
+
+    try {
+      final rows = await _client.rpc(
+        'my_place_likes',
+        params: {'p_place_ids': ids},
+      );
+      return {
+        for (final row in rows as List)
+          if (row is String) row,
+      };
+    } catch (_) {
+      // RPC belum ada atau RLS menolak: tampilkan sebagai belum disukai.
+      return {};
+    }
+  }
 
   @override
   Future<List<Post>> fetchFeed({

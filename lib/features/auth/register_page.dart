@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/auth/profile_bootstrap.dart';
+import '../../core/config/env.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import 'auth_scaffold.dart';
 import 'auth_validators.dart';
 import 'login_page.dart';
 
-/// Halaman Daftar. Belum tersambung ke backend; submit baru memvalidasi form.
+/// Halaman Daftar. Submit memakai Supabase Auth.
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -27,6 +30,7 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _obscureConfirm = true;
   bool _agreed = false;
   bool _agreementError = false;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -38,25 +42,81 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_loading) return;
     final isValid = _formKey.currentState?.validate() ?? false;
     setState(() => _agreementError = !_agreed);
     if (!isValid || !_agreed) return;
 
     FocusScope.of(context).unfocus();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Pendaftaran belum tersambung ke backend.'),
-        ),
+    if (!Env.hasSupabaseConfig) {
+      _showMessage('Database belum dikonfigurasi.');
+      return;
+    }
+
+    setState(() => _loading = true);
+    try {
+      final client = Supabase.instance.client;
+      final response = await client.auth.signUp(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        data: {
+          'name': _nameController.text.trim(),
+          'username': _usernameController.text.trim(),
+        },
       );
+      await ensureProfile(client);
+      if (!mounted) return;
+
+      if (response.session != null) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } else {
+        _showMessage(
+          'Akun dibuat. Cek email untuk konfirmasi, lalu masuk kembali.',
+        );
+        _openLogin();
+      }
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      _showMessage(_authMessage(error));
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Pendaftaran belum berhasil. Periksa koneksi.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _openLogin() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (context) => const LoginPage()),
-    );
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+    } else {
+      navigator.pushReplacement(
+        MaterialPageRoute<void>(builder: (context) => const LoginPage()),
+      );
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _authMessage(AuthException error) {
+    final message = error.message.toLowerCase();
+    if (message.contains('already registered') ||
+        message.contains('already been registered')) {
+      return 'Email ini sudah terdaftar. Silakan masuk.';
+    }
+    if (message.contains('password')) {
+      return 'Kata sandi belum memenuhi syarat.';
+    }
+    if (message.contains('too many requests')) {
+      return 'Terlalu banyak percobaan. Coba lagi nanti.';
+    }
+    return 'Pendaftaran belum berhasil. Coba lagi.';
   }
 
   @override
@@ -189,7 +249,16 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                 ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton(onPressed: _submit, child: const Text('Daftar')),
+              FilledButton(
+                onPressed: _loading ? null : _submit,
+                child: _loading
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Daftar'),
+              ),
             ],
           ),
         ),

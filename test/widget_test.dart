@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:hci_flutter/features/auth/login_page.dart';
+import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/profile/profile_page.dart';
+import 'package:hci_flutter/features/shell/dock_shell.dart';
 import 'package:hci_flutter/main.dart';
+
+import 'fakes/fake_place_repository.dart';
 
 void main() {
   setUp(() {
@@ -38,8 +42,20 @@ void main() {
     );
   });
 
+  Future<void> pumpShell(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: DockShell(
+          placeRepository: FakePlaceRepository(posts: [samplePost]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('Dock switches the active tab', (WidgetTester tester) async {
-    await tester.pumpWidget(const RangkulApp());
+    await pumpShell(tester);
 
     IndexedStack shell() =>
         tester.widget<IndexedStack>(find.byType(IndexedStack));
@@ -64,14 +80,23 @@ void main() {
     expect(shell().index, 0);
   });
 
-  testWidgets('tab Profil membuka halaman Masuk', (WidgetTester tester) async {
-    await tester.pumpWidget(const RangkulApp());
+  testWidgets('tab Profil membuka halaman profil', (WidgetTester tester) async {
+    await pumpShell(tester);
 
     await tester.tap(find.byKey(const ValueKey('dock-item-4')));
     await tester.pumpAndSettle();
 
-    expect(find.byType(LoginPage), findsOneWidget);
-    // Tab tetap di Beranda; halaman Masuk dibuka sebagai rute di atasnya.
-    expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
+    expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 4);
+    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(find.text('@dinda.p'), findsOneWidget);
+    expect(find.text('Edit profil'), findsOneWidget);
+    expect(find.byTooltip('Menu'), findsOneWidget);
+  });
+
+  testWidgets('tanpa konfigurasi Supabase tampil pesan', (tester) async {
+    await tester.pumpWidget(const RangkulApp());
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Supabase belum dikonfigurasi'), findsOneWidget);
   });
 }

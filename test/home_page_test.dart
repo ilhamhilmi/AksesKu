@@ -7,7 +7,10 @@ import 'package:hci_flutter/widgets/post_card.dart';
 
 import 'fakes/fake_place_repository.dart';
 
-Future<void> pumpHome(WidgetTester tester) async {
+Future<void> pumpHome(
+  WidgetTester tester, {
+  FakePlaceRepository? repository,
+}) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -16,7 +19,9 @@ Future<void> pumpHome(WidgetTester tester) async {
     MaterialApp(
       theme: AppTheme.light,
       home: Scaffold(
-        body: HomePage(repository: FakePlaceRepository(posts: [samplePost])),
+        body: HomePage(
+          repository: repository ?? FakePlaceRepository(posts: [samplePost]),
+        ),
       ),
     ),
   );
@@ -49,10 +54,33 @@ void main() {
         matching: find.byIcon(Icons.thumb_up_alt_outlined),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(
       find.descendant(of: firstCard, matching: find.text('129')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('like yang sudah ada tidak dihitung dua kali', (tester) async {
+    await pumpHome(
+      tester,
+      repository: FakePlaceRepository(
+        posts: [samplePost],
+        likedIds: {'taman-suropati'},
+      ),
+    );
+
+    final firstCard = find.byType(PostCard).first;
+    expect(
+      find.descendant(of: firstCard, matching: find.text('128')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: firstCard,
+        matching: find.byIcon(Icons.thumb_up_alt_rounded),
+      ),
       findsOneWidget,
     );
   });

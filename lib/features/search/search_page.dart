@@ -32,6 +32,7 @@ class _SearchPageState extends State<SearchPage> {
   final _queryController = TextEditingController();
   final _focusNode = FocusNode();
   final _likedIds = <String>{};
+  final _likePending = <String>{};
 
   Timer? _debounce;
 
@@ -210,6 +211,7 @@ class _SearchPageState extends State<SearchPage> {
         _results = posts;
         _loading = false;
       });
+      await _syncLikedIds(posts);
     } on PlaceDataException catch (error) {
       if (!mounted || requestId != _requestId) return;
       setState(() {
@@ -220,10 +222,93 @@ class _SearchPageState extends State<SearchPage> {
     }
   }
 
-  void _toggleLike(String id) {
+  Future<void> _syncLikedIds(Iterable<Post> posts) async {
+    final repository = widget.repository;
+    if (repository == null || posts.isEmpty) return;
+
+    final liked = await repository.fetchLikedPlaceIds(posts.map((p) => p.id));
+    if (!mounted) return;
     setState(() {
-      if (!_likedIds.remove(id)) _likedIds.add(id);
+      _likedIds
+        ..clear()
+        ..addAll(liked);
     });
+  }
+
+  Future<void> _toggleLike(Post post) async {
+    final repository = widget.repository;
+    if (repository == null) {
+      setState(() {
+        if (!_likedIds.remove(post.id)) _likedIds.add(post.id);
+      });
+      return;
+    }
+    if (_likePending.contains(post.id)) return;
+
+    final results = _results ?? const <Post>[];
+    final current = results.firstWhere(
+      (item) => item.id == post.id,
+      orElse: () => post,
+    );
+    final wasLiked = _likedIds.contains(post.id);
+    final beforeCount = current.likeCount;
+
+    setState(() {
+      _likePending.add(post.id);
+      if (wasLiked) {
+        _likedIds.remove(post.id);
+      } else {
+        _likedIds.add(post.id);
+      }
+      _setLikeCount(post.id, beforeCount + (wasLiked ? -1 : 1));
+    });
+
+    try {
+      final result = await repository.toggleLike(post.id);
+      if (!mounted) return;
+      setState(() {
+        if (result.liked) {
+          _likedIds.add(post.id);
+        } else {
+          _likedIds.remove(post.id);
+        }
+        _setLikeCount(post.id, result.likeCount);
+      });
+    } on AuthRequiredException {
+      if (!mounted) return;
+      _rollbackLike(post.id, wasLiked, beforeCount);
+      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+    } on PlaceDataException catch (error) {
+      if (!mounted) return;
+      _rollbackLike(post.id, wasLiked, beforeCount);
+      _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _likePending.remove(post.id));
+    }
+  }
+
+  void _rollbackLike(String id, bool wasLiked, int count) {
+    setState(() {
+      if (wasLiked) {
+        _likedIds.add(id);
+      } else {
+        _likedIds.remove(id);
+      }
+      _setLikeCount(id, count);
+    });
+  }
+
+  void _setLikeCount(String id, int count) {
+    final results = _results;
+    if (results == null) return;
+    final index = results.indexWhere((post) => post.id == id);
+    if (index >= 0) results[index] = results[index].withLikeCount(count);
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _openDetail(Post post) {
@@ -233,13 +318,14 @@ class _SearchPageState extends State<SearchPage> {
           post: post,
           repository: widget.repository,
           initiallyLiked: _likedIds.contains(post.id),
-          onLikeChanged: (liked) {
+          onLikeChanged: (liked, likeCount) {
             setState(() {
               if (liked) {
                 _likedIds.add(post.id);
               } else {
                 _likedIds.remove(post.id);
               }
+              _setLikeCount(post.id, likeCount);
             });
           },
         ),
@@ -558,7 +644,7 @@ class _SearchPageState extends State<SearchPage> {
             PostCard(
               post: post,
               isLiked: _likedIds.contains(post.id),
-              onLike: () => _toggleLike(post.id),
+              onLike: () => _toggleLike(post),
               onDetail: () => _openDetail(post),
               onNavigate: () => openNavigationForPost(context, post),
             ),

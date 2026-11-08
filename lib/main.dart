@@ -4,27 +4,30 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/env.dart';
 import 'core/data/place_repository.dart';
 import 'design_system/app_theme.dart';
-import 'features/shell/dock_shell.dart';
+import 'features/auth/auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   PlaceRepository? placeRepository;
+  SupabaseClient? client;
   if (Env.hasSupabaseConfig) {
     await Supabase.initialize(
       url: Env.supabaseUrl,
       publishableKey: Env.supabaseAnonKey,
     );
-    placeRepository = SupabasePlaceRepository(Supabase.instance.client);
+    client = Supabase.instance.client;
+    placeRepository = SupabasePlaceRepository(client);
   }
 
-  runApp(RangkulApp(placeRepository: placeRepository));
+  runApp(RangkulApp(placeRepository: placeRepository, client: client));
 }
 
 class RangkulApp extends StatelessWidget {
-  const RangkulApp({super.key, this.placeRepository});
+  const RangkulApp({super.key, this.placeRepository, this.client});
 
   final PlaceRepository? placeRepository;
+  final SupabaseClient? client;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +35,7 @@ class RangkulApp extends StatelessWidget {
       title: 'Rangkul',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: DockShell(placeRepository: placeRepository),
+      home: AuthGate(placeRepository: placeRepository, client: client),
     );
   }
 }

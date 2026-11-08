@@ -28,7 +28,7 @@ final post = Post(
 Future<void> pumpDetail(
   WidgetTester tester, {
   bool initiallyLiked = false,
-  ValueChanged<bool>? onLikeChanged,
+  void Function(bool liked, int likeCount)? onLikeChanged,
 }) async {
   tester.view.physicalSize = const Size(1170, 4200);
   tester.view.devicePixelRatio = 3;
@@ -96,7 +96,7 @@ void main() {
 
   testWidgets('like menambah jumlah dan meneruskan state', (tester) async {
     final changes = <bool>[];
-    await pumpDetail(tester, onLikeChanged: changes.add);
+    await pumpDetail(tester, onLikeChanged: (liked, _) => changes.add(liked));
 
     expect(find.text('12'), findsOneWidget);
 
@@ -114,7 +114,7 @@ void main() {
   testWidgets('like awal mengikuti state dari kartu', (tester) async {
     await pumpDetail(tester, initiallyLiked: true);
 
-    expect(find.text('13'), findsOneWidget);
+    expect(find.text('12'), findsOneWidget);
     expect(find.byTooltip('Batalkan suka'), findsOneWidget);
   });
 

@@ -29,7 +29,7 @@ class PostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final likeCount = post.likeCount + (isLiked ? 1 : 0);
+    final likeCount = post.likeCount;
 
     return Container(
       clipBehavior: Clip.antiAlias,

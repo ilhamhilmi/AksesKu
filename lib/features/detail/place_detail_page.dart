@@ -26,7 +26,7 @@ class PlaceDetailPage extends StatefulWidget {
   final Post post;
   final PlaceRepository? repository;
   final bool initiallyLiked;
-  final ValueChanged<bool>? onLikeChanged;
+  final void Function(bool liked, int likeCount)? onLikeChanged;
 
   @override
   State<PlaceDetailPage> createState() => _PlaceDetailPageState();
@@ -34,6 +34,8 @@ class PlaceDetailPage extends StatefulWidget {
 
 class _PlaceDetailPageState extends State<PlaceDetailPage> {
   late bool _liked = widget.initiallyLiked;
+  late int _likeCount = widget.post.likeCount;
+  bool _likeBusy = false;
   late List<String> _photos = widget.post.gallery;
   final _commentController = TextEditingController();
   final _commentScrollController = ScrollController();
@@ -76,11 +78,62 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     super.dispose();
   }
 
-  int get _likeCount => widget.post.likeCount + (_liked ? 1 : 0);
+  Future<void> _toggleLike() async {
+    if (_likeBusy) return;
 
-  void _toggleLike() {
-    setState(() => _liked = !_liked);
-    widget.onLikeChanged?.call(_liked);
+    final repository = widget.repository;
+    final wasLiked = _liked;
+    final beforeCount = _likeCount;
+
+    if (repository == null) {
+      setState(() {
+        _liked = !_liked;
+        _likeCount += _liked ? 1 : -1;
+      });
+      widget.onLikeChanged?.call(_liked, _likeCount);
+      return;
+    }
+
+    setState(() {
+      _likeBusy = true;
+      _liked = !_liked;
+      _likeCount += _liked ? 1 : -1;
+    });
+    widget.onLikeChanged?.call(_liked, _likeCount);
+
+    try {
+      final result = await repository.toggleLike(widget.post.id);
+      if (!mounted) return;
+      setState(() {
+        _liked = result.liked;
+        _likeCount = result.likeCount;
+      });
+      widget.onLikeChanged?.call(_liked, _likeCount);
+    } on AuthRequiredException {
+      if (!mounted) return;
+      _rollbackLike(wasLiked, beforeCount);
+      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+    } on PlaceDataException catch (error) {
+      if (!mounted) return;
+      _rollbackLike(wasLiked, beforeCount);
+      _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _likeBusy = false);
+    }
+  }
+
+  void _rollbackLike(bool wasLiked, int count) {
+    setState(() {
+      _liked = wasLiked;
+      _likeCount = count;
+    });
+    widget.onLikeChanged?.call(_liked, _likeCount);
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _sendComment() {
@@ -193,7 +246,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                     child: SizedBox(
                       height: 48,
                       child: OutlinedButton.icon(
-                        onPressed: _toggleLike,
+                        onPressed: _likeBusy ? null : _toggleLike,
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
                           foregroundColor: _liked

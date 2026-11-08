@@ -21,15 +21,31 @@ final samplePost = Post(
 );
 
 class FakePlaceRepository implements PlaceRepository {
-  FakePlaceRepository({this.posts = const [], this.photoUrls = const []});
+  FakePlaceRepository({
+    this.posts = const [],
+    this.photoUrls = const [],
+    Set<String> likedIds = const {},
+    this.authUser = const AuthUser(
+      id: 'user-1',
+      name: 'Dinda Prameswari',
+      username: 'dinda.p',
+    ),
+  }) : likedIds = {...likedIds};
 
   final List<Post> posts;
   final List<String> photoUrls;
+  final Set<String> likedIds;
+  final AuthUser authUser;
+
+  bool signedIn = true;
 
   /// Nilai dari pemanggilan terakhir, dipakai test untuk memeriksa filter.
   PostSort? lastSort;
   Set<PlaceCategory>? lastCategories;
   Set<Facility>? lastFacilities;
+
+  @override
+  AuthUser? get currentUser => signedIn ? authUser : null;
 
   @override
   Future<List<Post>> fetchFeed({
@@ -48,4 +64,40 @@ class FakePlaceRepository implements PlaceRepository {
 
   @override
   Future<List<String>> fetchPhotoUrls(String placeId) async => photoUrls;
+
+  @override
+  Future<UserProfileData> fetchUserProfile(String userId) async {
+    return UserProfileData(
+      name: authUser.name,
+      avatarUrl: authUser.avatarUrl,
+      posts: [
+        for (final post in posts)
+          UserPostThumb(
+            id: post.id,
+            coverUrl: post.coverImageUrl,
+            likeCount: post.likeCount,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<LikeResult> toggleLike(String placeId) async {
+    final liked = !likedIds.remove(placeId);
+    if (liked) likedIds.add(placeId);
+    final post = posts.firstWhere(
+      (item) => item.id == placeId,
+      orElse: () => samplePost,
+    );
+    return LikeResult(
+      liked: liked,
+      likeCount: post.likeCount + (liked ? 1 : 0),
+    );
+  }
+
+  @override
+  Future<Set<String>> fetchLikedPlaceIds(Iterable<String> placeIds) async {
+    if (!signedIn) return {};
+    return likedIds.intersection(placeIds.toSet());
+  }
 }
