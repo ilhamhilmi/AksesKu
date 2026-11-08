@@ -17,6 +17,8 @@ class Post {
     required this.facilities,
     required this.postedAt,
     this.imageUrls = const [],
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -31,6 +33,12 @@ class Post {
 
   /// Foto tambahan selain sampul. Sampul selalu jadi foto pertama galeri.
   final List<String> imageUrls;
+
+  /// Titik peta tempat. `null` bila postingan belum punya koordinat.
+  final double? latitude;
+  final double? longitude;
+
+  bool get hasCoordinate => latitude != null && longitude != null;
 
   /// Galeri untuk carousel di halaman detail.
   List<String> get gallery => [coverImageUrl, ...imageUrls];

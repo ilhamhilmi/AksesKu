@@ -7,6 +7,7 @@ import '../../design_system/app_typography.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../detail/place_detail_page.dart';
+import '../navigation/open_navigation.dart';
 
 /// Beranda: timeline postingan orang lain dari Supabase.
 class HomePage extends StatefulWidget {
@@ -245,7 +246,7 @@ class _HomePageState extends State<HomePage> {
             isLiked: _likedIds.contains(post.id),
             onLike: () => _toggleLike(post.id),
             onDetail: () => _openDetail(post),
-            onNavigate: () => _showMessage('Navigasi ke ${post.placeName}…'),
+            onNavigate: () => openNavigationForPost(context, post),
           );
         },
       ),

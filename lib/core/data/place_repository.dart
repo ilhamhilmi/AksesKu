@@ -134,6 +134,8 @@ Post postFromFeedJson(Map<String, dynamic> json) {
     postedAt:
         DateTime.tryParse(json['created_at'] as String? ?? '')?.toLocal() ??
         DateTime.now(),
+    latitude: (json['latitude'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble(),
   );
 }
 

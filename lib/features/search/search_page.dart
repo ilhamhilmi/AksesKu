@@ -10,6 +10,7 @@ import '../../models/place_category.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../detail/place_detail_page.dart';
+import '../navigation/open_navigation.dart';
 
 /// Jarak antar-section di halaman Cari.
 const _sectionGap = AppSpacing.xl;
@@ -244,12 +245,6 @@ class _SearchPageState extends State<SearchPage> {
         ),
       ),
     );
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -565,7 +560,7 @@ class _SearchPageState extends State<SearchPage> {
               isLiked: _likedIds.contains(post.id),
               onLike: () => _toggleLike(post.id),
               onDetail: () => _openDetail(post),
-              onNavigate: () => _showMessage('Navigasi ke ${post.placeName}…'),
+              onNavigate: () => openNavigationForPost(context, post),
             ),
             const SizedBox(height: AppSpacing.lg),
           ],

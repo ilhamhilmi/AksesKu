@@ -6,7 +6,7 @@ aksesibilitas **Rangkul Mobile** — aplikasi Flutter yang mengambil fitur
 
 > **Status:** draf perencanaan. Sebagian dokumen menggambarkan target MVP, bukan
 > kode yang sudah ada. Lihat tabel status di bawah.
-> **Terakhir diperbarui:** 2 November 2026
+> **Terakhir diperbarui:** 8 November 2026
 
 > **Jangan sentuh proyek `rangkul-inception`.** Aplikasi ini memakai database
 > Supabase yang sama dengan [`rangkul-inception`](../rangkul-inception), tetapi
@@ -142,7 +142,7 @@ Hasil bedah singkat kondisi repo saat dokumen ini disusun:
 | Search field hanya memakai `hintText` | Placeholder bukan label; screen reader kurang jelas | Tambah label persisten/semantik |
 | `AppTheme.light` memakai `AppColors.line` untuk border input & tombol outline | Kontras border < 3:1 | Ganti ke `lineStrong` (lihat `accessibility.md`) |
 | Halaman Cari baru UI, tombol Cari menampilkan snackbar | Belum ada data nyata | Sambungkan ke repository di Fase 3 |
-| Supabase sudah ditambahkan, dependency peta/lokasi belum | Fitur inti belum bisa jalan penuh | Ikuti Fase 1 di `roadmap.md` |
+| Supabase, peta, dan lokasi sudah ditambahkan | Fitur baca data & Navigasi sudah jalan | Navigasi memakai `flutter_map` + tile OSM + rute OSRM |
 | Model `PlaceCategory` sudah 8 kategori | Selaras dengan `about.md` | Tambah mapping DB di data layer |
 
 Temuan ini bukan blocker desain; semuanya sudah masuk roadmap.

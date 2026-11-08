@@ -16,6 +16,8 @@ final samplePost = Post(
   facilities: [Facility.ramp, Facility.guidingBlock, Facility.accessibleToilet],
   postedAt: DateTime(2026, 10, 28),
   imageUrls: ['https://example.com/foto-2.jpg'],
+  latitude: -6.221655,
+  longitude: 106.907398,
 );
 
 class FakePlaceRepository implements PlaceRepository {

@@ -8,6 +8,7 @@ import '../../models/place_category.dart';
 import '../../models/post.dart';
 import '../../widgets/facility_badge.dart';
 import '../../widgets/poster_row.dart';
+import '../navigation/open_navigation.dart';
 
 /// Detail tempat yang dibuka dari tombol "Lihat Detail" di kartu timeline.
 ///
@@ -241,6 +242,16 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: () => openNavigationForPost(context, post),
+              icon: const Icon(Icons.navigation_rounded, size: 20),
+              label: const Text('Navigasi ke tempat'),
+            ),
           ),
           const SizedBox(height: AppSpacing.xl),
           const Divider(),

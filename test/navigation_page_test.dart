@@ -1,0 +1,218 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:hci_flutter/core/location/location_service.dart';
+import 'package:hci_flutter/core/map/osrm_client.dart';
+import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/navigation/navigation_page.dart';
+import 'package:hci_flutter/models/place_category.dart';
+import 'package:hci_flutter/models/route.dart';
+
+const _origin = Coordinate(latitude: -6.210000, longitude: 106.900000);
+const _destinationCoordinate = Coordinate(
+  latitude: -6.221655,
+  longitude: 106.907398,
+);
+const _destination = RouteDestination(
+  label: 'Masjid Istiqomah',
+  coordinate: _destinationCoordinate,
+);
+
+const _route = WalkingRoute(
+  distanceMeters: 1700,
+  durationSeconds: 1200,
+  geometry: [
+    _origin,
+    Coordinate(latitude: -6.215000, longitude: 106.904000),
+    _destinationCoordinate,
+  ],
+  steps: [
+    RouteStep(
+      instruction: 'Mulai perjalanan di Jalan Melati.',
+      distanceMeters: 500,
+      maneuver: 'depart',
+      location: _origin,
+    ),
+    RouteStep(
+      instruction: 'Belok kiri ke Jalan Mawar.',
+      distanceMeters: 1200,
+      maneuver: 'turn',
+    ),
+    RouteStep(
+      instruction: 'Tiba di tujuan.',
+      distanceMeters: 0,
+      maneuver: 'arrive',
+    ),
+  ],
+);
+
+class _FakeLocationService implements LocationService {
+  _FakeLocationService({this.error, this.fixes = const []});
+
+  final String? error;
+  final List<LocationFix> fixes;
+
+  @override
+  Future<void> ensurePermission() async {
+    final message = error;
+    if (message != null) throw LocationException(message);
+  }
+
+  @override
+  Future<void> openAppSettings() async {}
+
+  @override
+  Stream<LocationFix> watchPosition() => Stream.fromIterable(fixes);
+}
+
+class _FakeOsrmClient extends OsrmClient {
+  _FakeOsrmClient(this.route);
+
+  final WalkingRoute? route;
+  int calls = 0;
+
+  @override
+  Future<WalkingRoute?> fetchRoute({
+    required Coordinate origin,
+    required RouteDestination destination,
+  }) async {
+    calls += 1;
+    return route;
+  }
+}
+
+Future<void> pumpNavigation(
+  WidgetTester tester, {
+  required LocationService locationService,
+  required OsrmClient osrmClient,
+}) async {
+  tester.view.physicalSize = const Size(1170, 2532);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light,
+      home: NavigationPage(
+        destination: _destination,
+        category: PlaceCategory.ibadah,
+        locationService: locationService,
+        osrmClient: osrmClient,
+      ),
+    ),
+  );
+}
+
+/// Beri waktu aliran lokasi dan request rute selesai.
+Future<void> settleNavigation(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+void main() {
+  testWidgets('menampilkan rute, jarak, estimasi, dan petunjuk arah', (
+    tester,
+  ) async {
+    final osrm = _FakeOsrmClient(_route);
+
+    await pumpNavigation(
+      tester,
+      locationService: _FakeLocationService(
+        fixes: const [LocationFix(coordinate: _origin, accuracyMeters: 8)],
+      ),
+      osrmClient: osrm,
+    );
+    await settleNavigation(tester);
+
+    expect(osrm.calls, greaterThanOrEqualTo(1));
+    expect(find.text('Navigasi'), findsOneWidget);
+    expect(find.text('Masjid Istiqomah'), findsOneWidget);
+
+    // Langkah aktif tampil di kartu manuver.
+    expect(find.text('Mulai perjalanan di Jalan Melati.'), findsOneWidget);
+
+    expect(find.text('Jarak tersisa'), findsOneWidget);
+    expect(find.textContaining('km'), findsWidgets);
+    expect(find.text('Estimasi'), findsOneWidget);
+    expect(find.textContaining('menit'), findsWidgets);
+    expect(find.text('Panduan suara'), findsOneWidget);
+
+    // Daftar petunjuk ada di bawah panel, jadi perlu di-scroll dulu.
+    await tester.scrollUntilVisible(
+      find.textContaining('OpenStreetMap'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Belok kiri ke Jalan Mawar.'), findsOneWidget);
+    expect(find.text('Tiba di tujuan.'), findsOneWidget);
+    expect(find.textContaining('OpenStreetMap'), findsOneWidget);
+  });
+
+  testWidgets('izin lokasi ditolak menampilkan pesan dan tombol coba lagi', (
+    tester,
+  ) async {
+    await pumpNavigation(
+      tester,
+      locationService: _FakeLocationService(
+        error: 'Akses lokasi ditolak. Izinkan lokasi untuk aplikasi ini.',
+      ),
+      osrmClient: _FakeOsrmClient(_route),
+    );
+    await settleNavigation(tester);
+
+    expect(find.textContaining('Akses lokasi ditolak'), findsOneWidget);
+    expect(find.text('Coba baca lokasi lagi'), findsOneWidget);
+    expect(find.text('Buka pengaturan'), findsOneWidget);
+    expect(find.text('Lokasi tidak aktif'), findsOneWidget);
+  });
+
+  testWidgets('rute gagal menampilkan tombol hitung ulang', (tester) async {
+    await pumpNavigation(
+      tester,
+      locationService: _FakeLocationService(
+        fixes: const [LocationFix(coordinate: _origin, accuracyMeters: 10)],
+      ),
+      osrmClient: _FakeOsrmClient(null),
+    );
+    await settleNavigation(tester);
+
+    expect(find.textContaining('Rute gagal dihitung'), findsOneWidget);
+    expect(find.text('Hitung ulang rute'), findsOneWidget);
+  });
+
+  testWidgets('tombol kembali menutup halaman', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => NavigationPage(
+                      destination: _destination,
+                      locationService: _FakeLocationService(),
+                      osrmClient: _FakeOsrmClient(_route),
+                    ),
+                  ),
+                ),
+                child: const Text('Buka'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Buka'));
+    await settleNavigation(tester);
+    expect(find.text('Navigasi'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buka'), findsOneWidget);
+  });
+}
