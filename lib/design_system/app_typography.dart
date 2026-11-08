@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// Tiga keluarga font yang dipakai web Rangkul.
+/// Keluarga font yang dipakai aplikasi.
 ///
-/// File-nya ada di `assets/fonts/` (variable font, satu file per keluarga).
+/// File-nya ada di `assets/fonts/`, satu file per weight.
 abstract final class AppFonts {
-  /// Body & heading default.
-  static const sans = 'Lexend';
+  /// Body, heading, dan wordmark: SF Pro Text (optical size untuk UI).
+  static const sans = 'SFPro';
 
-  /// Khusus wordmark/brand.
-  static const display = 'PlusJakartaSans';
+  /// Wordmark/brand. Sama dengan [sans], disimpan terpisah agar mudah diganti.
+  static const display = 'SFPro';
 
   /// Angka, koordinat, kode.
   static const mono = 'JetBrainsMono';

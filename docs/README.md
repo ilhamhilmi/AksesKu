@@ -8,6 +8,14 @@ aksesibilitas **Rangkul Mobile** — aplikasi Flutter yang mengambil fitur
 > kode yang sudah ada. Lihat tabel status di bawah.
 > **Terakhir diperbarui:** 2 November 2026
 
+> **Jangan sentuh proyek `rangkul-inception`.** Aplikasi ini memakai database
+> Supabase yang sama dengan [`rangkul-inception`](../rangkul-inception), tetapi
+> repo itu milik tim lain dan sedang dalam penjurian. Jangan mengubah file di
+> sana, dan jangan melakukan operasi Git/GitHub apa pun terhadapnya — termasuk
+> commit, push, force-push, revert, atau menjalankan migrasi Prisma dari folder
+> tersebut. Semua perubahan database dari sisi mobile harus dibahas dengan
+> pemilik proyek itu lebih dulu.
+
 ---
 
 ## 1. Peta Dokumen

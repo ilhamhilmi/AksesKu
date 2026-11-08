@@ -4,12 +4,16 @@ import '../../models/facility.dart';
 import '../../models/place_category.dart';
 import '../../models/post.dart';
 
+/// Urutan hasil pencarian.
+enum PostSort { newest, oldest, mostHelpful }
+
 /// Akses baca tempat dari Supabase.
 abstract interface class PlaceRepository {
   Future<List<Post>> fetchFeed({
-    PlaceCategory? category,
-    Facility? facility,
+    Set<PlaceCategory> categories,
+    Set<Facility> facilities,
     String? query,
+    PostSort sort,
     int limit,
     int offset,
   });
@@ -33,23 +37,32 @@ class SupabasePlaceRepository implements PlaceRepository {
 
   @override
   Future<List<Post>> fetchFeed({
-    PlaceCategory? category,
-    Facility? facility,
+    Set<PlaceCategory> categories = const {},
+    Set<Facility> facilities = const {},
     String? query,
+    PostSort sort = PostSort.newest,
     int limit = 20,
     int offset = 0,
   }) async {
-    // shortcut: enum SHOPPING belum ada di database, tambahkan saat fase tulis.
-    if (category == PlaceCategory.pusatPerbelanjaan) return const [];
-
     try {
       var request = _client.from('place_feed').select();
 
-      if (category != null) {
-        request = request.eq('category', _categoryToDb(category));
+      if (categories.isNotEmpty) {
+        // shortcut: enum SHOPPING belum ada di database, tambahkan saat fase tulis.
+        final values = {
+          for (final category in categories)
+            if (category != PlaceCategory.pusatPerbelanjaan)
+              _categoryToDb(category),
+        };
+        if (values.isEmpty) return const [];
+        request = request.inFilter('category', values.toList());
       }
-      if (facility != null) {
-        request = request.contains('facilities', [_facilityToDb(facility)]);
+
+      // OR antar fasilitas: tampilkan tempat yang punya salah satu fasilitas.
+      if (facilities.isNotEmpty) {
+        request = request.overlaps('facilities', [
+          for (final facility in facilities) _facilityToDb(facility),
+        ]);
       }
 
       final keyword = _safeKeyword(query);
@@ -59,9 +72,16 @@ class SupabasePlaceRepository implements PlaceRepository {
         );
       }
 
-      final rows = await request
-          .order('created_at', ascending: false)
-          .range(offset, offset + limit - 1);
+      final ordered = switch (sort) {
+        PostSort.newest => request.order('created_at', ascending: false),
+        PostSort.oldest => request.order('created_at'),
+        PostSort.mostHelpful =>
+          request
+              .order('like_count', ascending: false)
+              .order('created_at', ascending: false),
+      };
+
+      final rows = await ordered.range(offset, offset + limit - 1);
 
       return rows.map(postFromFeedJson).toList();
     } on PostgrestException {

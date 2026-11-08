@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/data/place_repository.dart';
@@ -12,7 +14,10 @@ import '../detail/place_detail_page.dart';
 /// Jarak antar-section di halaman Cari.
 const _sectionGap = AppSpacing.xl;
 
-/// Halaman pencarian tempat: pencarian, kategori, dan hasil dari Supabase.
+/// Jeda sebelum query dikirim, supaya tiap huruf tidak memicu request.
+const _debounceDelay = Duration(milliseconds: 300);
+
+/// Halaman pencarian tempat: pencarian langsung, filter, dan hasil dari Supabase.
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, this.repository});
 
@@ -24,49 +29,161 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   final _queryController = TextEditingController();
+  final _focusNode = FocusNode();
   final _likedIds = <String>{};
 
+  Timer? _debounce;
+
+  /// Menandai request terakhir; respons lama diabaikan.
+  int _requestId = 0;
+
   List<Post>? _results;
-  String _activeLabel = '';
+  final _selectedCategories = <PlaceCategory>{};
+  final _selectedFacilities = <Facility>{};
+  PostSort _sort = PostSort.newest;
   String? _error;
   bool _loading = false;
-  Future<void> Function()? _retry;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_onFocusChanged);
+  }
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    _focusNode.dispose();
     _queryController.dispose();
     super.dispose();
   }
 
-  void _submit() {
-    final query = _queryController.text.trim();
-    if (query.isEmpty) return;
-    _search(query: query);
+  /// Mode cari aktif saat kolom fokus atau ada filter/query yang dipakai.
+  bool get _searchMode => _focusNode.hasFocus || _hasFilter;
+
+  bool get _hasFilter =>
+      _queryController.text.trim().isNotEmpty ||
+      _selectedCategories.isNotEmpty ||
+      _selectedFacilities.isNotEmpty;
+
+  void _onFocusChanged() => setState(() {});
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(_debounceDelay, _runSearch);
+    setState(() {});
   }
 
   void _openCategory(PlaceCategory category) {
-    _search(category: category);
+    _focusNode.unfocus();
+    setState(() => _selectedCategories.add(category));
+    _runSearch();
   }
 
   void _openFacility(Facility facility) {
-    _search(facility: facility);
+    _focusNode.unfocus();
+    setState(() => _selectedFacilities.add(facility));
+    _runSearch();
   }
 
-  Future<void> _search({
-    PlaceCategory? category,
-    Facility? facility,
-    String? query,
-  }) async {
-    final label = query != null
-        ? 'Pencarian "$query"'
-        : category != null
-        ? 'Kategori ${category.label}'
-        : 'Fasilitas ${facility!.label}';
+  Future<void> _pickCategories() async {
+    final selection = await _pickMultiple<PlaceCategory>(
+      title: 'Kategori',
+      allLabel: 'Semua Kategori',
+      options: PlaceCategory.values,
+      labelOf: (category) => category.label,
+      selected: _selectedCategories,
+    );
+    if (selection == null || !mounted) return;
+    setState(() {
+      _selectedCategories
+        ..clear()
+        ..addAll(selection);
+    });
+    _runSearch();
+  }
+
+  Future<void> _pickFacilities() async {
+    final selection = await _pickMultiple<Facility>(
+      title: 'Fasilitas',
+      allLabel: 'Semua Fasilitas',
+      options: Facility.values,
+      labelOf: (facility) => facility.label,
+      selected: _selectedFacilities,
+    );
+    if (selection == null || !mounted) return;
+    setState(() {
+      _selectedFacilities
+        ..clear()
+        ..addAll(selection);
+    });
+    _runSearch();
+  }
+
+  Future<Set<T>?> _pickMultiple<T>({
+    required String title,
+    required String allLabel,
+    required List<T> options,
+    required String Function(T) labelOf,
+    required Set<T> selected,
+  }) {
+    return showModalBottomSheet<Set<T>>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: AppColors.canvas,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
+      ),
+      builder: (context) => _MultiSelectSheet<T>(
+        title: title,
+        allLabel: allLabel,
+        options: options,
+        labelOf: labelOf,
+        selected: selected,
+      ),
+    );
+  }
+
+  void _setSort(PostSort? value) {
+    if (value == null) return;
+    setState(() => _sort = value);
+    _runSearch();
+  }
+
+  void _exitSearch() {
+    _debounce?.cancel();
+    _requestId++;
+    _focusNode.unfocus();
+    _queryController.clear();
+    setState(() {
+      _selectedCategories.clear();
+      _selectedFacilities.clear();
+      _sort = PostSort.newest;
+      _results = null;
+      _error = null;
+      _loading = false;
+    });
+  }
+
+  Future<void> _runSearch() async {
+    final query = _queryController.text.trim();
+    if (query.isEmpty &&
+        _selectedCategories.isEmpty &&
+        _selectedFacilities.isEmpty) {
+      setState(() {
+        _results = null;
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
 
     final repository = widget.repository;
     if (repository == null) {
       setState(() {
-        _activeLabel = label;
         _results = null;
         _error = 'Database belum dikonfigurasi.';
         _loading = false;
@@ -74,43 +191,32 @@ class _SearchPageState extends State<SearchPage> {
       return;
     }
 
-    FocusScope.of(context).unfocus();
-    _retry = () =>
-        _search(category: category, facility: facility, query: query);
+    final requestId = ++_requestId;
     setState(() {
-      _activeLabel = label;
-      _results = null;
-      _error = null;
       _loading = true;
+      _error = null;
     });
 
     try {
       final posts = await repository.fetchFeed(
-        category: category,
-        facility: facility,
-        query: query,
+        categories: _selectedCategories,
+        facilities: _selectedFacilities,
+        query: query.isEmpty ? null : query,
+        sort: _sort,
       );
-      if (!mounted) return;
+      if (!mounted || requestId != _requestId) return;
       setState(() {
         _results = posts;
         _loading = false;
       });
     } on PlaceDataException catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _requestId) return;
       setState(() {
+        _results = null;
         _error = error.message;
         _loading = false;
       });
     }
-  }
-
-  void _clearResults() {
-    setState(() {
-      _activeLabel = '';
-      _results = null;
-      _error = null;
-      _loading = false;
-    });
   }
 
   void _toggleLike(String id) {
@@ -164,39 +270,193 @@ class _SearchPageState extends State<SearchPage> {
             AppSpacing.xxxl + bottomInset,
           ),
           children: [
-            Text('Jelajahi', style: theme.textTheme.headlineLarge),
-            const SizedBox(height: AppSpacing.sm),
-            const SizedBox(height: AppSpacing.xl),
+            // Header hilang saat mencari supaya kolom pencarian naik ke atas.
+            AnimatedSize(
+              duration: AppMotion.base,
+              curve: AppMotion.easeSoft,
+              alignment: Alignment.topCenter,
+              child: _searchMode
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                      child: Text(
+                        'Jelajahi',
+                        style: theme.textTheme.headlineLarge,
+                      ),
+                    ),
+            ),
 
-            // Search bar penuh; ikon di dalam hanya dekorasi seperti hint.
-            SizedBox(
-              height: 56,
-              child: TextField(
-                controller: _queryController,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _submit(),
-                style: theme.textTheme.bodyMedium,
-                decoration: const InputDecoration(
-                  hintText: 'Cari nama tempat...',
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    color: AppColors.inkMuted,
-                  ),
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.md,
+            Row(
+              children: [
+                AnimatedSize(
+                  duration: AppMotion.base,
+                  curve: AppMotion.easeSoft,
+                  child: _searchMode
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.sm),
+                          child: IconButton(
+                            onPressed: _exitSearch,
+                            tooltip: 'Tutup pencarian',
+                            color: AppColors.ink,
+                            icon: const Icon(Icons.arrow_back_rounded),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                Expanded(
+                  child: SizedBox(
+                    height: 56,
+                    child: TextField(
+                      controller: _queryController,
+                      focusNode: _focusNode,
+                      textInputAction: TextInputAction.search,
+                      onChanged: _onQueryChanged,
+                      onSubmitted: (_) {
+                        _debounce?.cancel();
+                        _runSearch();
+                      },
+                      style: theme.textTheme.bodyMedium,
+                      decoration: const InputDecoration(
+                        hintText: 'Cari nama tempat...',
+                        prefixIcon: Icon(
+                          Icons.search_rounded,
+                          color: AppColors.inkMuted,
+                        ),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.md,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
 
             const SizedBox(height: _sectionGap),
-            if (_activeLabel.isNotEmpty)
-              _buildResults(theme)
-            else
-              _buildCategories(theme),
+            if (_hasFilter) _buildResults() else _buildCategories(theme),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFilters() {
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        _filterPill(
+          tooltip: 'Kategori',
+          text: _chipLabel('Kategori', _selectedCategories.length, [
+            for (final category in _selectedCategories) category.label,
+          ]),
+          active: _selectedCategories.isNotEmpty,
+          onTap: _pickCategories,
+        ),
+        _filterPill(
+          tooltip: 'Fasilitas',
+          text: _chipLabel('Fasilitas', _selectedFacilities.length, [
+            for (final facility in _selectedFacilities) facility.label,
+          ]),
+          active: _selectedFacilities.isNotEmpty,
+          onTap: _pickFacilities,
+        ),
+        PopupMenuButton<PostSort>(
+          tooltip: 'Urutkan',
+          onSelected: _setSort,
+          color: AppColors.canvas,
+          elevation: 8,
+          position: PopupMenuPosition.under,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sheet),
+          ),
+          itemBuilder: (context) => [
+            for (final sort in PostSort.values)
+              PopupMenuItem<PostSort>(
+                value: sort,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.check_rounded,
+                      size: 18,
+                      color: sort == _sort
+                          ? AppColors.primary700
+                          : Colors.transparent,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(child: Text(_sortLabel(sort))),
+                  ],
+                ),
+              ),
+          ],
+          child: _pillBody(
+            text: _sortLabel(_sort),
+            active: _sort != PostSort.newest,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Label chip: nama tunggal, jumlah, atau nama filter saat kosong.
+  String _chipLabel(String label, int count, List<String> labels) =>
+      switch (count) {
+        0 => label,
+        1 => labels.single,
+        _ => '$count ${label.toLowerCase()}',
+      };
+
+  Widget _filterPill({
+    required String tooltip,
+    required String text,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      label: '$tooltip, $text',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Tooltip(
+          message: tooltip,
+          child: _pillBody(text: text, active: active),
+        ),
+      ),
+    );
+  }
+
+  Widget _pillBody({required String text, required bool active}) {
+    final textColor = active ? AppColors.inkInverse : AppColors.ink;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: active ? AppColors.primary700 : AppColors.canvas,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: active ? AppColors.primary700 : AppColors.lineStrong,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            text,
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: textColor),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Icon(Icons.expand_more_rounded, size: 18, color: textColor),
+        ],
       ),
     );
   }
@@ -271,41 +531,29 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  Widget _buildResults(ThemeData theme) {
+  Widget _buildResults() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Hasil $_activeLabel',
-                style: theme.textTheme.titleLarge,
-              ),
-            ),
-            TextButton(onPressed: _clearResults, child: const Text('Tutup')),
-          ],
-        ),
+        _buildFilters(),
         const SizedBox(height: AppSpacing.lg),
-        if (_loading)
+        if (_error != null) ...[
+          Text(_error!, textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.sm),
+          Center(
+            child: TextButton(
+              onPressed: _runSearch,
+              child: const Text('Coba lagi'),
+            ),
+          ),
+        ] else if (_loading && _results == null)
           const Center(
             child: Padding(
               padding: EdgeInsets.all(AppSpacing.xl),
               child: CircularProgressIndicator(color: AppColors.primary700),
             ),
           )
-        else if (_error != null) ...[
-          Text(_error!, textAlign: TextAlign.center),
-          if (_retry != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Center(
-              child: TextButton(
-                onPressed: () => _retry?.call(),
-                child: const Text('Coba lagi'),
-              ),
-            ),
-          ],
-        ] else if (_results == null || _results!.isEmpty)
+        else if (_results == null || _results!.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
             child: Text('Tidak ada hasil.', textAlign: TextAlign.center),
@@ -322,6 +570,140 @@ class _SearchPageState extends State<SearchPage> {
             const SizedBox(height: AppSpacing.lg),
           ],
       ],
+    );
+  }
+}
+
+String _sortLabel(PostSort sort) => switch (sort) {
+  PostSort.newest => 'Terbaru',
+  PostSort.oldest => 'Terlama',
+  PostSort.mostHelpful => 'Paling Membantu',
+};
+
+/// Bottom sheet pilihan ganda. "Semua" berarti tanpa filter.
+class _MultiSelectSheet<T> extends StatefulWidget {
+  const _MultiSelectSheet({
+    required this.title,
+    required this.allLabel,
+    required this.options,
+    required this.labelOf,
+    required this.selected,
+  });
+
+  final String title;
+  final String allLabel;
+  final List<T> options;
+  final String Function(T) labelOf;
+  final Set<T> selected;
+
+  @override
+  State<_MultiSelectSheet<T>> createState() => _MultiSelectSheetState<T>();
+}
+
+class _MultiSelectSheetState<T> extends State<_MultiSelectSheet<T>> {
+  late final Set<T> _selected = {...widget.selected};
+
+  void _toggle(T value) {
+    setState(() {
+      if (!_selected.remove(value)) _selected.add(value);
+      // Memilih semua opsi sama saja dengan default: tanpa filter.
+      if (_selected.length == widget.options.length) _selected.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.sm,
+          AppSpacing.page,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.line,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(widget.title, style: textTheme.titleLarge),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  tooltip: 'Tutup',
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _tile(
+                      label: widget.allLabel,
+                      checked: _selected.isEmpty,
+                      onChanged: () => setState(_selected.clear),
+                    ),
+                    for (final option in widget.options)
+                      _tile(
+                        label: widget.labelOf(option),
+                        checked: _selected.contains(option),
+                        onChanged: () => _toggle(option),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(_selected),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.button),
+                ),
+              ),
+              child: const Text('Terapkan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tile({
+    required String label,
+    required bool checked,
+    required VoidCallback onChanged,
+  }) {
+    return CheckboxListTile(
+      value: checked,
+      onChanged: (_) => onChanged(),
+      title: Text(label),
+      controlAffinity: ListTileControlAffinity.leading,
+      activeColor: AppColors.primary700,
+      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.button),
+      ),
+      dense: true,
     );
   }
 }

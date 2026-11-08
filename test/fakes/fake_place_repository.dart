@@ -19,19 +19,30 @@ final samplePost = Post(
 );
 
 class FakePlaceRepository implements PlaceRepository {
-  const FakePlaceRepository({this.posts = const [], this.photoUrls = const []});
+  FakePlaceRepository({this.posts = const [], this.photoUrls = const []});
 
   final List<Post> posts;
   final List<String> photoUrls;
 
+  /// Nilai dari pemanggilan terakhir, dipakai test untuk memeriksa filter.
+  PostSort? lastSort;
+  Set<PlaceCategory>? lastCategories;
+  Set<Facility>? lastFacilities;
+
   @override
   Future<List<Post>> fetchFeed({
-    PlaceCategory? category,
-    Facility? facility,
+    Set<PlaceCategory> categories = const {},
+    Set<Facility> facilities = const {},
     String? query,
+    PostSort sort = PostSort.newest,
     int limit = 20,
     int offset = 0,
-  }) async => posts;
+  }) async {
+    lastSort = sort;
+    lastCategories = categories;
+    lastFacilities = facilities;
+    return posts;
+  }
 
   @override
   Future<List<String>> fetchPhotoUrls(String placeId) async => photoUrls;

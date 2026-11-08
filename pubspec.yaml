@@ -62,12 +62,16 @@ flutter:
   uses-material-design: true
 
   fonts:
-    - family: Lexend
+    - family: SFPro
       fonts:
-        - asset: assets/fonts/Lexend.ttf
-    - family: PlusJakartaSans
-      fonts:
-        - asset: assets/fonts/PlusJakartaSans.ttf
+        - asset: assets/fonts/SFPro-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/SFPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SFPro-Semibold.ttf
+          weight: 600
+        - asset: assets/fonts/SFPro-Bold.ttf
+          weight: 700
     - family: JetBrainsMono
       fonts:
         - asset: assets/fonts/JetBrainsMono.ttf
