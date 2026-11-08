@@ -49,7 +49,10 @@ class PostCard extends StatelessWidget {
               AppSpacing.lg,
               AppSpacing.md,
             ),
-            child: PosterRow(name: post.posterName),
+            child: PosterRow(
+              name: post.posterName,
+              posterLikeTotal: post.posterLikeTotal,
+            ),
           ),
           _Cover(post: post),
           Padding(

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
+import '../../widgets/level_badge.dart';
+import '../menu/menu_page.dart';
 
 /// Profil pengguna: identitas, statistik, dan grid postingan.
 class ProfilePage extends StatefulWidget {
@@ -87,15 +89,29 @@ class _ProfilePageState extends State<ProfilePage> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '@${user.username}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge,
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '@${user.username}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                      LevelBadge(totalLikes: _profile?.totalLikes ?? 0),
+                    ],
                   ),
                 ),
                 IconButton(
-                  onPressed: () => _notReady('Menu segera hadir.'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => MenuPage(
+                        repository: widget.repository,
+                        totalLikes: _profile?.totalLikes ?? 0,
+                      ),
+                    ),
+                  ),
                   tooltip: 'Menu',
                   icon: const Icon(Icons.menu_rounded),
                 ),

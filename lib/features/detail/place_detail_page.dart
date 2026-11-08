@@ -206,6 +206,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           PosterRow(
             name: post.posterName,
             subtitle: 'Diposting ${_formatDate(post.postedAt)}',
+            posterLikeTotal: post.posterLikeTotal,
           ),
           const SizedBox(height: AppSpacing.md),
           Text(post.placeName, style: theme.textTheme.headlineSmall),

@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../design_system/app_colors.dart';
 import '../design_system/app_tokens.dart';
+import 'level_badge.dart';
 
 /// Baris identitas pemosting. Dipakai di kartu timeline dan halaman detail.
 class PosterRow extends StatelessWidget {
-  const PosterRow({super.key, required this.name, this.subtitle});
+  const PosterRow({
+    super.key,
+    required this.name,
+    this.subtitle,
+    this.posterLikeTotal,
+  });
 
   final String name;
   final String? subtitle;
+  final int? posterLikeTotal;
 
   @override
   Widget build(BuildContext context) {
@@ -36,11 +43,21 @@ class PosterRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ),
+                      if ((posterLikeTotal ?? 0) >= 25) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        LevelBadge(totalLikes: posterLikeTotal ?? 0, size: 16),
+                      ],
+                    ],
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: AppSpacing.xxs),

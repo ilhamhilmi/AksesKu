@@ -19,11 +19,19 @@ class Post {
     this.imageUrls = const [],
     this.latitude,
     this.longitude,
+    this.posterId,
+    this.posterLikeTotal,
   });
 
   final String id;
   final String placeName;
   final String posterName;
+
+  /// Akun pembuat postingan. Dipakai untuk mengambil total like pemiliknya.
+  final String? posterId;
+
+  /// Akumulasi like seluruh postingan pemilik. `null` bila belum diketahui.
+  final int? posterLikeTotal;
   final PlaceCategory category;
   final String story;
   final String coverImageUrl;
@@ -56,5 +64,24 @@ class Post {
     imageUrls: imageUrls,
     latitude: latitude,
     longitude: longitude,
+    posterId: posterId,
+    posterLikeTotal: posterLikeTotal,
+  );
+
+  Post withPosterLikeTotal(int value) => Post(
+    id: id,
+    placeName: placeName,
+    posterName: posterName,
+    category: category,
+    story: story,
+    coverImageUrl: coverImageUrl,
+    likeCount: likeCount,
+    facilities: facilities,
+    postedAt: postedAt,
+    imageUrls: imageUrls,
+    latitude: latitude,
+    longitude: longitude,
+    posterId: posterId,
+    posterLikeTotal: value,
   );
 }

@@ -46,14 +46,17 @@ class UserProfileData {
     required this.name,
     this.avatarUrl,
     this.posts = const [],
+    this.totalLikes = 0,
   });
 
   final String name;
   final String? avatarUrl;
   final List<UserPostThumb> posts;
 
+  /// Akumulasi like seluruh postingan, dari RPC (tidak dibatasi 100 thumb).
+  final int totalLikes;
+
   int get postCount => posts.length;
-  int get totalLikes => posts.fold(0, (total, post) => total + post.likeCount);
 }
 
 class AuthRequiredException implements Exception {
@@ -80,6 +83,11 @@ abstract interface class PlaceRepository {
   Future<LikeResult> toggleLike(String placeId);
 
   Future<Set<String>> fetchLikedPlaceIds(Iterable<String> placeIds);
+
+  /// Total like per pembuat postingan. Gagal = map kosong (badge tidak tampil).
+  Future<Map<String, int>> fetchLikeTotals(Iterable<String> userIds);
+
+  Future<void> signOut();
 }
 
 class PlaceDataException implements Exception {
@@ -134,10 +142,12 @@ class SupabasePlaceRepository implements PlaceRepository {
           .eq('created_by', userId)
           .order('created_at', ascending: false)
           .limit(100);
+      final totals = await fetchLikeTotals([userId]);
 
       return UserProfileData(
         name: profile?['name'] as String? ?? '',
         avatarUrl: profile?['avatar_url'] as String?,
+        totalLikes: totals[userId] ?? 0,
         posts: [
           for (final row in rows)
             UserPostThumb(
@@ -251,7 +261,8 @@ class SupabasePlaceRepository implements PlaceRepository {
 
       final rows = await ordered.range(offset, offset + limit - 1);
 
-      return rows.map(postFromFeedJson).toList();
+      final posts = rows.map(postFromFeedJson).toList();
+      return await _withPosterLikes(posts);
     } on PostgrestException {
       throw const PlaceDataException(
         'Gagal memuat data dari server. Coba lagi.',
@@ -261,6 +272,48 @@ class SupabasePlaceRepository implements PlaceRepository {
         'Gagal memuat data. Periksa koneksi lalu coba lagi.',
       );
     }
+  }
+
+  Future<List<Post>> _withPosterLikes(List<Post> posts) async {
+    final ids = {
+      for (final post in posts)
+        if (post.posterId != null) post.posterId!,
+    };
+    if (ids.isEmpty) return posts;
+
+    final totals = await fetchLikeTotals(ids);
+    return [
+      for (final post in posts)
+        post.withPosterLikeTotal(totals[post.posterId] ?? 0),
+    ];
+  }
+
+  @override
+  Future<Map<String, int>> fetchLikeTotals(Iterable<String> userIds) async {
+    final ids = userIds.toList();
+    if (ids.isEmpty) return {};
+
+    try {
+      final rows = await _client.rpc(
+        'user_like_totals',
+        params: {'p_user_ids': ids},
+      );
+      final totals = <String, int>{};
+      for (final row in rows as List) {
+        final map = (row as Map).cast<String, dynamic>();
+        totals[map['user_id'] as String] =
+            (map['total_likes'] as num?)?.toInt() ?? 0;
+      }
+      return totals;
+    } catch (_) {
+      // RPC belum ada / offline: badge tidak tampil, feed tetap jalan.
+      return {};
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _client.auth.signOut();
   }
 
   @override
@@ -304,6 +357,7 @@ Post postFromFeedJson(Map<String, dynamic> json) {
         DateTime.now(),
     latitude: (json['latitude'] as num?)?.toDouble(),
     longitude: (json['longitude'] as num?)?.toDouble(),
+    posterId: json['created_by'] as String?,
   );
 }
 

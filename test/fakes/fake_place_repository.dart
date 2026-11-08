@@ -70,6 +70,7 @@ class FakePlaceRepository implements PlaceRepository {
     return UserProfileData(
       name: authUser.name,
       avatarUrl: authUser.avatarUrl,
+      totalLikes: posts.fold(0, (total, post) => total + post.likeCount),
       posts: [
         for (final post in posts)
           UserPostThumb(
@@ -99,5 +100,16 @@ class FakePlaceRepository implements PlaceRepository {
   Future<Set<String>> fetchLikedPlaceIds(Iterable<String> placeIds) async {
     if (!signedIn) return {};
     return likedIds.intersection(placeIds.toSet());
+  }
+
+  @override
+  Future<Map<String, int>> fetchLikeTotals(Iterable<String> userIds) async {
+    final total = posts.fold(0, (sum, post) => sum + post.likeCount);
+    return {for (final id in userIds) id: total};
+  }
+
+  @override
+  Future<void> signOut() async {
+    signedIn = false;
   }
 }
