@@ -5,6 +5,8 @@ import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/home/home_page.dart';
 import 'package:hci_flutter/widgets/post_card.dart';
 
+import 'fakes/fake_place_repository.dart';
+
 Future<void> pumpHome(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -13,9 +15,12 @@ Future<void> pumpHome(WidgetTester tester) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
-      home: const Scaffold(body: HomePage()),
+      home: Scaffold(
+        body: HomePage(repository: FakePlaceRepository(posts: [samplePost])),
+      ),
     ),
   );
+  await tester.pumpAndSettle();
 }
 
 void main() {

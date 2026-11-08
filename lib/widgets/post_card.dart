@@ -207,14 +207,17 @@ class _Cover extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.network(
-              post.coverImageUrl,
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-              loadingBuilder: (context, child, progress) =>
-                  progress == null ? child : _placeholder(category),
-              errorBuilder: (context, error, stack) => _placeholder(category),
-            ),
+            if (post.coverImageUrl.isEmpty)
+              _placeholder(category)
+            else
+              Image.network(
+                post.coverImageUrl,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+                loadingBuilder: (context, child, progress) =>
+                    progress == null ? child : _placeholder(category),
+                errorBuilder: (context, error, stack) => _placeholder(category),
+              ),
             Positioned(
               left: AppSpacing.md,
               top: AppSpacing.md,

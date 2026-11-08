@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../design_system/app_typography.dart';
@@ -16,11 +17,13 @@ class PlaceDetailPage extends StatefulWidget {
   const PlaceDetailPage({
     super.key,
     required this.post,
+    this.repository,
     this.initiallyLiked = false,
     this.onLikeChanged,
   });
 
   final Post post;
+  final PlaceRepository? repository;
   final bool initiallyLiked;
   final ValueChanged<bool>? onLikeChanged;
 
@@ -30,6 +33,7 @@ class PlaceDetailPage extends StatefulWidget {
 
 class _PlaceDetailPageState extends State<PlaceDetailPage> {
   late bool _liked = widget.initiallyLiked;
+  late List<String> _photos = widget.post.gallery;
   final _commentController = TextEditingController();
   final _commentScrollController = ScrollController();
   final _comments = <_Comment>[
@@ -44,6 +48,25 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
       time: '1 hari lalu',
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPhotos();
+  }
+
+  Future<void> _loadPhotos() async {
+    final repository = widget.repository;
+    if (repository == null) return;
+
+    try {
+      final urls = await repository.fetchPhotoUrls(widget.post.id);
+      if (!mounted || urls.isEmpty) return;
+      setState(() => _photos = urls);
+    } on PlaceDataException {
+      // Galeri tetap memakai cover dari feed.
+    }
+  }
 
   @override
   void dispose() {
@@ -124,7 +147,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           AppSpacing.xxxl + bottomInset,
         ),
         children: [
-          _PhotoCarousel(post: post),
+          _PhotoCarousel(post: post, photos: _photos),
           const SizedBox(height: AppSpacing.lg),
           PosterRow(
             name: post.posterName,
@@ -527,9 +550,10 @@ class _CategoryPill extends StatelessWidget {
 }
 
 class _PhotoCarousel extends StatefulWidget {
-  const _PhotoCarousel({required this.post});
+  const _PhotoCarousel({required this.post, required this.photos});
 
   final Post post;
+  final List<String> photos;
 
   @override
   State<_PhotoCarousel> createState() => _PhotoCarouselState();
@@ -546,7 +570,7 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
   }
 
   void _goTo(int index) {
-    final photos = widget.post.gallery;
+    final photos = widget.photos;
     if (index < 0 || index >= photos.length) return;
 
     _controller.animateToPage(
@@ -559,7 +583,7 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
-    final photos = post.gallery;
+    final photos = widget.photos;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.card),
@@ -576,15 +600,19 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
                 return Semantics(
                   image: true,
                   label:
-                      'Foto ${index + 1} dari ${photos.length}, ${post.placeName}',
-                  child: Image.network(
-                    photos[index],
-                    fit: BoxFit.cover,
-                    excludeFromSemantics: true,
-                    loadingBuilder: (context, child, progress) =>
-                        progress == null ? child : _placeholder(),
-                    errorBuilder: (context, error, stack) => _placeholder(),
-                  ),
+                      'Foto ${index + 1} dari ${photos.length}, '
+                      '${post.placeName}',
+                  child: photos[index].isEmpty
+                      ? _placeholder()
+                      : Image.network(
+                          photos[index],
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                          loadingBuilder: (context, child, progress) =>
+                              progress == null ? child : _placeholder(),
+                          errorBuilder: (context, error, stack) =>
+                              _placeholder(),
+                        ),
                 );
               },
             ),

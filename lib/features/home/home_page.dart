@@ -1,148 +1,114 @@
 import 'package:flutter/material.dart';
 
+import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../design_system/app_typography.dart';
-import '../../models/facility.dart';
-import '../../models/place_category.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../detail/place_detail_page.dart';
 
-/// Beranda: timeline postingan orang lain.
-///
-/// Data masih contoh (belum ada Supabase). Like hanya tersimpan di memori
-/// sampai auth + data layer dibuat.
+/// Beranda: timeline postingan orang lain dari Supabase.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.repository});
+
+  final PlaceRepository? repository;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  static final _posts = <Post>[
-    Post(
-      id: 'taman-suropati',
-      placeName: 'Taman Suropati',
-      posterName: 'Dinda Prameswari',
-      category: PlaceCategory.wisata,
-      story:
-          'Jalur masuknya landai dan guiding block tersedia dari trotoar '
-          'sampai area taman. Toilet aksesibel ada di sisi utara.',
-      coverImageUrl: 'https://picsum.photos/seed/rangkul-taman/800/600',
-      likeCount: 128,
-      facilities: [
-        Facility.ramp,
-        Facility.guidingBlock,
-        Facility.accessibleToilet,
-      ],
-      postedAt: DateTime(2026, 10, 28),
-      imageUrls: [
-        'https://picsum.photos/seed/rangkul-taman-2/800/600',
-        'https://picsum.photos/seed/rangkul-taman-3/800/600',
-      ],
-    ),
-    Post(
-      id: 'kopi-tuku-kemang',
-      placeName: 'Kopi Tuku Kemang',
-      posterName: 'Bagas Pratama',
-      category: PlaceCategory.kuliner,
-      story:
-          'Ramp ada di pintu samping dan meja bar cukup rendah untuk pengguna '
-          'kursi roda. Toilet belum aksesibel.',
-      coverImageUrl: 'https://picsum.photos/seed/rangkul-kopi/800/600',
-      likeCount: 64,
-      facilities: [Facility.ramp],
-      postedAt: DateTime(2026, 10, 30),
-      imageUrls: [
-        'https://picsum.photos/seed/rangkul-kopi-2/800/600',
-        'https://picsum.photos/seed/rangkul-kopi-3/800/600',
-      ],
-    ),
-    Post(
-      id: 'mrt-bundaran-hi',
-      placeName: 'Stasiun MRT Bundaran HI',
-      posterName: 'Rani Kusuma',
-      category: PlaceCategory.transportasi,
-      story:
-          'Lift menuju peron berfungsi dan guiding block jelas sampai pintu '
-          'kereta. Petugas siap membantu saat jam sibuk.',
-      coverImageUrl: 'https://picsum.photos/seed/rangkul-mrt/800/600',
-      likeCount: 210,
-      facilities: [
-        Facility.lift,
-        Facility.guidingBlock,
-        Facility.accessibleToilet,
-      ],
-      postedAt: DateTime(2026, 10, 31),
-      imageUrls: [
-        'https://picsum.photos/seed/rangkul-mrt-2/800/600',
-        'https://picsum.photos/seed/rangkul-mrt-3/800/600',
-      ],
-    ),
-    Post(
-      id: 'masjid-istiqlal',
-      placeName: 'Masjid Istiqlal',
-      posterName: 'Fajar Nugroho',
-      category: PlaceCategory.ibadah,
-      story:
-          'Pintu masuk lebar dan ada ramp. Area wudu punya bilik yang bisa '
-          'dijangkau pengguna kursi roda.',
-      coverImageUrl: 'https://picsum.photos/seed/rangkul-istiqlal/800/600',
-      likeCount: 89,
-      facilities: [
-        Facility.ramp,
-        Facility.accessibleToilet,
-        Facility.accessibleParking,
-      ],
-      postedAt: DateTime(2026, 11, 1),
-      imageUrls: [
-        'https://picsum.photos/seed/rangkul-istiqlal-2/800/600',
-        'https://picsum.photos/seed/rangkul-istiqlal-3/800/600',
-      ],
-    ),
-    Post(
-      id: 'mall-kelapa-gading',
-      placeName: 'Mall Kelapa Gading',
-      posterName: 'Sinta Maharani',
-      category: PlaceCategory.pusatPerbelanjaan,
-      story:
-          'Lift utama luas, toilet aksesibel di setiap lantai, dan parkir '
-          'khusus dekat lobi utama.',
-      coverImageUrl: 'https://picsum.photos/seed/rangkul-mall/800/600',
-      likeCount: 152,
-      facilities: [
-        Facility.lift,
-        Facility.accessibleToilet,
-        Facility.accessibleParking,
-      ],
-      postedAt: DateTime(2026, 11, 1),
-      imageUrls: [
-        'https://picsum.photos/seed/rangkul-mall-2/800/600',
-        'https://picsum.photos/seed/rangkul-mall-3/800/600',
-      ],
-    ),
-    Post(
-      id: 'rsud-cengkareng',
-      placeName: 'RSUD Cengkareng',
-      posterName: 'Yoga Saputra',
-      category: PlaceCategory.fasilitasKesehatan,
-      story:
-          'Pendaftaran punya jalur prioritas dan ramp menuju poli cukup '
-          'landai. Lift terasa sempit saat ramai.',
-      coverImageUrl: 'https://picsum.photos/seed/rangkul-rsud/800/600',
-      likeCount: 47,
-      facilities: [Facility.ramp, Facility.lift, Facility.accessibleParking],
-      postedAt: DateTime(2026, 11, 2),
-      imageUrls: [
-        'https://picsum.photos/seed/rangkul-rsud-2/800/600',
-        'https://picsum.photos/seed/rangkul-rsud-3/800/600',
-      ],
-    ),
-  ];
+  static const _pageSize = 20;
 
-  final Set<String> _likedIds = {};
+  final _scrollController = ScrollController();
+  final _posts = <Post>[];
+  final _likedIds = <String>{};
+
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    _loadFirstPage();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFirstPage({bool showLoading = true}) async {
+    final repository = widget.repository;
+    if (repository == null) {
+      setState(() {
+        _loading = false;
+        _error = 'Database belum dikonfigurasi.';
+      });
+      return;
+    }
+
+    if (showLoading) setState(() => _loading = true);
+    try {
+      final posts = await repository.fetchFeed(limit: _pageSize);
+      if (!mounted) return;
+      setState(() {
+        _posts
+          ..clear()
+          ..addAll(posts);
+        _hasMore = posts.length == _pageSize;
+        _error = null;
+        _loading = false;
+      });
+    } on PlaceDataException catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (_posts.isEmpty) {
+        setState(() => _error = error.message);
+      } else {
+        _showMessage(error.message);
+      }
+    }
+  }
+
+  Future<void> _loadMore() async {
+    final repository = widget.repository;
+    if (repository == null ||
+        _loading ||
+        _loadingMore ||
+        !_hasMore ||
+        _error != null) {
+      return;
+    }
+
+    setState(() => _loadingMore = true);
+    try {
+      final posts = await repository.fetchFeed(
+        limit: _pageSize,
+        offset: _posts.length,
+      );
+      if (!mounted) return;
+      setState(() {
+        _posts.addAll(posts);
+        _hasMore = posts.length == _pageSize;
+        _loadingMore = false;
+      });
+    } on PlaceDataException catch (error) {
+      if (!mounted) return;
+      setState(() => _loadingMore = false);
+      _showMessage(error.message);
+    }
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    if (_scrollController.position.extentAfter < 400) _loadMore();
+  }
 
   void _toggleLike(String id) {
     setState(() {
@@ -150,12 +116,7 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  // TODO: muat ulang feed dari Supabase.
-  Future<void> _refresh() {
-    return Future<void>.delayed(const Duration(milliseconds: 500));
-  }
-
-  void _placeholder(String message) {
+  void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -166,6 +127,7 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute<void>(
         builder: (_) => PlaceDetailPage(
           post: post,
+          repository: widget.repository,
           initiallyLiked: _likedIds.contains(post.id),
           onLikeChanged: (liked) {
             setState(() {
@@ -183,8 +145,6 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-
     return ColoredBox(
       color: AppColors.canvas,
       child: SafeArea(
@@ -192,39 +152,102 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           children: [
             _HomeHeader(
-              onNotifications: () => _placeholder('Notifikasi segera hadir.'),
+              onNotifications: () => _showMessage('Notifikasi segera hadir.'),
             ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _refresh,
-                color: AppColors.primary700,
-                child: ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    AppSpacing.page,
-                    AppSpacing.lg,
-                    AppSpacing.page,
-                    AppSpacing.hero + AppSpacing.section + bottomInset,
+            Expanded(child: _buildBody()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    if (_loading && _posts.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary700),
+      );
+    }
+
+    if (_posts.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: () => _loadFirstPage(showLoading: false),
+        color: AppColors.primary700,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            SizedBox(
+              height: 320,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xxl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _error == null
+                            ? Icons.inbox_outlined
+                            : Icons.cloud_off_rounded,
+                        size: 44,
+                        color: AppColors.inkMuted,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        _error ?? 'Belum ada postingan.',
+                        textAlign: TextAlign.center,
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        TextButton(
+                          onPressed: _loadFirstPage,
+                          child: const Text('Coba lagi'),
+                        ),
+                      ],
+                    ],
                   ),
-                  itemCount: _posts.length,
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: AppSpacing.lg),
-                  itemBuilder: (context, index) {
-                    final post = _posts[index];
-                    return PostCard(
-                      post: post,
-                      isLiked: _likedIds.contains(post.id),
-                      onLike: () => _toggleLike(post.id),
-                      onDetail: () => _openDetail(post),
-                      onNavigate: () =>
-                          _placeholder('Navigasi ke ${post.placeName}…'),
-                    );
-                  },
                 ),
               ),
             ),
           ],
         ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _loadFirstPage(showLoading: false),
+      color: AppColors.primary700,
+      child: ListView.separated(
+        controller: _scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.lg,
+          AppSpacing.page,
+          AppSpacing.hero + AppSpacing.section + bottomInset,
+        ),
+        itemCount: _posts.length + (_loadingMore ? 1 : 0),
+        separatorBuilder: (context, index) =>
+            const SizedBox(height: AppSpacing.lg),
+        itemBuilder: (context, index) {
+          if (index >= _posts.length) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.md),
+                child: CircularProgressIndicator(color: AppColors.primary700),
+              ),
+            );
+          }
+
+          final post = _posts[index];
+          return PostCard(
+            post: post,
+            isLiked: _likedIds.contains(post.id),
+            onLike: () => _toggleLike(post.id),
+            onDetail: () => _openDetail(post),
+            onNavigate: () => _showMessage('Navigasi ke ${post.placeName}…'),
+          );
+        },
       ),
     );
   }

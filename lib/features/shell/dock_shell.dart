@@ -2,8 +2,10 @@ import 'dart:ui'; // ImageFilter untuk blur kaca di dock.
 
 import 'package:flutter/material.dart';
 
+import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../auth/login_page.dart';
+import '../create/create_page.dart';
 import '../home/home_page.dart';
 import '../search/search_page.dart';
 
@@ -23,7 +25,9 @@ class _DockItem {
 ///
 /// Tab yang belum punya halaman masih berupa canvas kosong.
 class DockShell extends StatefulWidget {
-  const DockShell({super.key});
+  const DockShell({super.key, this.placeRepository});
+
+  final PlaceRepository? placeRepository;
 
   @override
   State<DockShell> createState() => _DockShellState();
@@ -86,8 +90,9 @@ class _DockShellState extends State<DockShell> {
   }
 
   Widget _buildPage(int index) => switch (index) {
-    0 => const HomePage(),
-    1 => const SearchPage(),
+    0 => HomePage(repository: widget.placeRepository),
+    1 => SearchPage(repository: widget.placeRepository),
+    2 => CreatePage(active: _selectedIndex == 2),
     _ => const ColoredBox(color: AppColors.canvas, child: SizedBox.expand()),
   };
 

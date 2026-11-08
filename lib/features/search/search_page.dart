@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/facility.dart';
 import '../../models/place_category.dart';
+import '../../models/post.dart';
+import '../../widgets/post_card.dart';
+import '../detail/place_detail_page.dart';
 
 /// Jarak antar-section di halaman Cari.
 const _sectionGap = AppSpacing.xl;
 
-/// Halaman pencarian tempat.
-///
-/// Untuk sekarang hanya UI: input belum terhubung ke data, dan tap kategori
-/// masih menampilkan placeholder sampai halaman per kategori dibuat.
+/// Halaman pencarian tempat: pencarian, kategori, dan hasil dari Supabase.
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  const SearchPage({super.key, this.repository});
+
+  final PlaceRepository? repository;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -21,6 +24,13 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   final _queryController = TextEditingController();
+  final _likedIds = <String>{};
+
+  List<Post>? _results;
+  String _activeLabel = '';
+  String? _error;
+  bool _loading = false;
+  Future<void> Function()? _retry;
 
   @override
   void dispose() {
@@ -28,24 +38,106 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
-  bool get _canSearch => _queryController.text.trim().isNotEmpty;
-
   void _submit() {
     final query = _queryController.text.trim();
     if (query.isEmpty) return;
+    _search(query: query);
+  }
+
+  void _openCategory(PlaceCategory category) {
+    _search(category: category);
+  }
+
+  void _openFacility(Facility facility) {
+    _search(facility: facility);
+  }
+
+  Future<void> _search({
+    PlaceCategory? category,
+    Facility? facility,
+    String? query,
+  }) async {
+    final label = query != null
+        ? 'Pencarian "$query"'
+        : category != null
+        ? 'Kategori ${category.label}'
+        : 'Fasilitas ${facility!.label}';
+
+    final repository = widget.repository;
+    if (repository == null) {
+      setState(() {
+        _activeLabel = label;
+        _results = null;
+        _error = 'Database belum dikonfigurasi.';
+        _loading = false;
+      });
+      return;
+    }
 
     FocusScope.of(context).unfocus();
-    _showMessage('Mencari "$query"…');
+    _retry = () =>
+        _search(category: category, facility: facility, query: query);
+    setState(() {
+      _activeLabel = label;
+      _results = null;
+      _error = null;
+      _loading = true;
+    });
+
+    try {
+      final posts = await repository.fetchFeed(
+        category: category,
+        facility: facility,
+        query: query,
+      );
+      if (!mounted) return;
+      setState(() {
+        _results = posts;
+        _loading = false;
+      });
+    } on PlaceDataException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _loading = false;
+      });
+    }
   }
 
-  // TODO: ganti dengan Navigator.push ke halaman kategori.
-  void _openCategory(PlaceCategory category) {
-    _showMessage('Membuka kategori ${category.label}…');
+  void _clearResults() {
+    setState(() {
+      _activeLabel = '';
+      _results = null;
+      _error = null;
+      _loading = false;
+    });
   }
 
-  // TODO: ganti dengan Navigator.push ke hasil filter fasilitas.
-  void _openFacility(Facility facility) {
-    _showMessage('Membuka tempat dengan fasilitas ${facility.label}…');
+  void _toggleLike(String id) {
+    setState(() {
+      if (!_likedIds.remove(id)) _likedIds.add(id);
+    });
+  }
+
+  void _openDetail(Post post) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlaceDetailPage(
+          post: post,
+          repository: widget.repository,
+          initiallyLiked: _likedIds.contains(post.id),
+          onLikeChanged: (liked) {
+            setState(() {
+              if (liked) {
+                _likedIds.add(post.id);
+              } else {
+                _likedIds.remove(post.id);
+              }
+            });
+          },
+        ),
+      ),
+    );
   }
 
   void _showMessage(String message) {
@@ -82,9 +174,7 @@ class _SearchPageState extends State<SearchPage> {
               child: TextField(
                 controller: _queryController,
                 textInputAction: TextInputAction.search,
-                onSubmitted: (_) {
-                  if (_canSearch) _submit();
-                },
+                onSubmitted: (_) => _submit(),
                 style: theme.textTheme.bodyMedium,
                 decoration: const InputDecoration(
                   hintText: 'Cari nama tempat...',
@@ -101,71 +191,137 @@ class _SearchPageState extends State<SearchPage> {
             ),
 
             const SizedBox(height: _sectionGap),
-            Text('Kategori', style: theme.textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.xs),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Kategori tempat + fasilitas digabung dalam satu grid. "Lainnya"
-            // selalu menjadi kartu terakhir.
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cardWidth = (constraints.maxWidth - AppSpacing.md) / 2;
-
-                Widget card({
-                  required String label,
-                  required IconData icon,
-                  required Color accent,
-                  required String semanticsLabel,
-                  required VoidCallback onTap,
-                }) {
-                  return SizedBox(
-                    width: cardWidth,
-                    height: 124,
-                    child: _IdentityCard(
-                      label: label,
-                      icon: icon,
-                      accent: accent,
-                      semanticsLabel: semanticsLabel,
-                      onTap: onTap,
-                    ),
-                  );
-                }
-
-                return Wrap(
-                  spacing: AppSpacing.md,
-                  runSpacing: AppSpacing.md,
-                  children: [
-                    for (final category in PlaceCategory.values)
-                      if (category != PlaceCategory.lainnya)
-                        card(
-                          label: category.label,
-                          icon: category.icon,
-                          accent: category.strongColor,
-                          semanticsLabel: 'Kategori ${category.label}',
-                          onTap: () => _openCategory(category),
-                        ),
-                    for (final facility in Facility.values)
-                      card(
-                        label: facility.label,
-                        icon: facility.icon,
-                        accent: facility.strongColor,
-                        semanticsLabel: 'Fasilitas ${facility.label}',
-                        onTap: () => _openFacility(facility),
-                      ),
-                    card(
-                      label: PlaceCategory.lainnya.label,
-                      icon: PlaceCategory.lainnya.icon,
-                      accent: PlaceCategory.lainnya.strongColor,
-                      semanticsLabel: 'Kategori ${PlaceCategory.lainnya.label}',
-                      onTap: () => _openCategory(PlaceCategory.lainnya),
-                    ),
-                  ],
-                );
-              },
-            ),
+            if (_activeLabel.isNotEmpty)
+              _buildResults(theme)
+            else
+              _buildCategories(theme),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCategories(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Kategori', style: theme.textTheme.titleLarge),
+        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(height: AppSpacing.lg),
+
+        // Kategori tempat + fasilitas digabung dalam satu grid. "Lainnya"
+        // selalu menjadi kartu terakhir.
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cardWidth = (constraints.maxWidth - AppSpacing.md) / 2;
+
+            Widget card({
+              required String label,
+              required IconData icon,
+              required Color accent,
+              required String semanticsLabel,
+              required VoidCallback onTap,
+            }) {
+              return SizedBox(
+                width: cardWidth,
+                height: 124,
+                child: _IdentityCard(
+                  label: label,
+                  icon: icon,
+                  accent: accent,
+                  semanticsLabel: semanticsLabel,
+                  onTap: onTap,
+                ),
+              );
+            }
+
+            return Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.md,
+              children: [
+                for (final category in PlaceCategory.values)
+                  if (category != PlaceCategory.lainnya)
+                    card(
+                      label: category.label,
+                      icon: category.icon,
+                      accent: category.strongColor,
+                      semanticsLabel: 'Kategori ${category.label}',
+                      onTap: () => _openCategory(category),
+                    ),
+                for (final facility in Facility.values)
+                  card(
+                    label: facility.label,
+                    icon: facility.icon,
+                    accent: facility.strongColor,
+                    semanticsLabel: 'Fasilitas ${facility.label}',
+                    onTap: () => _openFacility(facility),
+                  ),
+                card(
+                  label: PlaceCategory.lainnya.label,
+                  icon: PlaceCategory.lainnya.icon,
+                  accent: PlaceCategory.lainnya.strongColor,
+                  semanticsLabel: 'Kategori ${PlaceCategory.lainnya.label}',
+                  onTap: () => _openCategory(PlaceCategory.lainnya),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResults(ThemeData theme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Hasil $_activeLabel',
+                style: theme.textTheme.titleLarge,
+              ),
+            ),
+            TextButton(onPressed: _clearResults, child: const Text('Tutup')),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        if (_loading)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.xl),
+              child: CircularProgressIndicator(color: AppColors.primary700),
+            ),
+          )
+        else if (_error != null) ...[
+          Text(_error!, textAlign: TextAlign.center),
+          if (_retry != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Center(
+              child: TextButton(
+                onPressed: () => _retry?.call(),
+                child: const Text('Coba lagi'),
+              ),
+            ),
+          ],
+        ] else if (_results == null || _results!.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+            child: Text('Tidak ada hasil.', textAlign: TextAlign.center),
+          )
+        else
+          for (final post in _results!) ...[
+            PostCard(
+              post: post,
+              isLiked: _likedIds.contains(post.id),
+              onLike: () => _toggleLike(post.id),
+              onDetail: () => _openDetail(post),
+              onNavigate: () => _showMessage('Navigasi ke ${post.placeName}…'),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+      ],
     );
   }
 }

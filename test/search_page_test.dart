@@ -5,6 +5,9 @@ import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/search/search_page.dart';
 import 'package:hci_flutter/models/facility.dart';
 import 'package:hci_flutter/models/place_category.dart';
+import 'package:hci_flutter/widgets/post_card.dart';
+
+import 'fakes/fake_place_repository.dart';
 
 Future<void> pumpSearchPage(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1170, 2532);
@@ -14,7 +17,9 @@ Future<void> pumpSearchPage(WidgetTester tester) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
-      home: const Scaffold(body: SearchPage()),
+      home: Scaffold(
+        body: SearchPage(repository: FakePlaceRepository(posts: [samplePost])),
+      ),
     ),
   );
 }
@@ -54,21 +59,18 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
   });
 
-  testWidgets('menekan kategori menampilkan placeholder halaman', (
-    tester,
-  ) async {
+  testWidgets('menekan kategori menampilkan hasil', (tester) async {
     await pumpSearchPage(tester);
 
     await tester.tap(find.text('Wisata'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
 
-    expect(find.textContaining('Membuka kategori Wisata'), findsOneWidget);
+    expect(find.text('Hasil Kategori Wisata'), findsOneWidget);
+    expect(find.byType(PostCard), findsOneWidget);
+    expect(find.text('Taman Suropati'), findsOneWidget);
   });
 
-  testWidgets('menekan kategori fasilitas menampilkan placeholder halaman', (
-    tester,
-  ) async {
+  testWidgets('menekan kategori fasilitas menampilkan hasil', (tester) async {
     await pumpSearchPage(tester);
 
     await tester.scrollUntilVisible(
@@ -77,25 +79,22 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(find.text('Ramp landai'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('Membuka tempat dengan fasilitas Ramp landai'),
-      findsOneWidget,
-    );
+    expect(find.text('Hasil Fasilitas Ramp landai'), findsOneWidget);
+    expect(find.text('Taman Suropati'), findsOneWidget);
   });
 
-  testWidgets('submit lewat keyboard menampilkan ringkasan pencarian', (
+  testWidgets('submit lewat keyboard menampilkan hasil pencarian', (
     tester,
   ) async {
     await pumpSearchPage(tester);
 
     await tester.enterText(find.byType(TextField), 'taman');
     await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
 
-    expect(find.textContaining('Mencari "taman"'), findsOneWidget);
+    expect(find.textContaining('Pencarian "taman"'), findsOneWidget);
+    expect(find.text('Taman Suropati'), findsOneWidget);
   });
 }

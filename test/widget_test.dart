@@ -1,10 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hci_flutter/features/auth/login_page.dart';
 import 'package:hci_flutter/main.dart';
 
 void main() {
+  setUp(() {
+    // Tab Buat Postingan membuka kamera. Di test, izin dianggap diberikan dan
+    // perangkat dianggap tanpa kamera supaya tidak ada platform call nyata.
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('flutter.baseflow.com/permissions/methods'),
+      (call) async => switch (call.method) {
+        'requestPermissions' => <int, int>{1: 1},
+        'checkPermissionStatus' => 1,
+        _ => null,
+      },
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/camera'),
+      (call) async => <Map<dynamic, dynamic>>[],
+    );
+  });
+
+  tearDown(() {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('flutter.baseflow.com/permissions/methods'),
+      null,
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/camera'),
+      null,
+    );
+  });
+
   testWidgets('Dock switches the active tab', (WidgetTester tester) async {
     await tester.pumpWidget(const RangkulApp());
 
