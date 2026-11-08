@@ -149,30 +149,31 @@ void main() {
     expect(find.text('Masjid Istiqomah'), findsOneWidget);
 
     // Langkah aktif tampil di kartu manuver.
-    expect(find.text('Mulai perjalanan di Jalan Melati.'), findsOneWidget);
+    expect(
+      find.text('Mulai perjalanan di Jalan Melati.').hitTestable(),
+      findsOneWidget,
+    );
 
-    expect(find.text('Jarak tersisa'), findsOneWidget);
+    expect(find.text('Jarak tersisa').hitTestable(), findsOneWidget);
     expect(find.textContaining('km'), findsWidgets);
-    expect(find.text('Estimasi'), findsOneWidget);
+    expect(find.text('Estimasi').hitTestable(), findsOneWidget);
     expect(find.textContaining('menit'), findsWidgets);
-    expect(find.text('Panduan suara'), findsOneWidget);
+    expect(find.text('Panduan suara').hitTestable(), findsOneWidget);
 
     // Switch suara harus terlihat penuh tanpa membuka panel.
     final voiceBottom = tester.getRect(find.text('Panduan suara')).bottom;
     expect(voiceBottom, lessThan(844));
 
     // Petunjuk arah dan atribusi masih tersembunyi di panel ringkas.
-    expect(find.text('Petunjuk arah'), findsNothing);
-    expect(find.text('Belok kiri ke Jalan Mawar.'), findsNothing);
-    expect(find.textContaining('OpenStreetMap'), findsNothing);
+    expect(find.text('Petunjuk arah').hitTestable(), findsNothing);
+    expect(find.text('Belok kiri ke Jalan Mawar.').hitTestable(), findsNothing);
+    expect(find.textContaining('OpenStreetMap').hitTestable(), findsNothing);
 
     // Tombol kompas tersedia meski panel tertutup.
     expect(find.byIcon(Icons.explore_rounded), findsOneWidget);
   });
 
-  testWidgets('ketuk handle membuka lalu menutup petunjuk arah', (
-    tester,
-  ) async {
+  testWidgets('ketuk strip berpindah peek, ringkas, dan penuh', (tester) async {
     await pumpNavigation(
       tester,
       locationService: _FakeLocationService(
@@ -182,25 +183,47 @@ void main() {
     );
     await settleNavigation(tester);
 
-    await tester.tap(find.byKey(const ValueKey('navigation-sheet-handle')));
+    final handle = find.byKey(const ValueKey('navigation-sheet-handle'));
+
+    // Ringkas -> penuh.
+    await tester.tap(handle);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Petunjuk arah'), findsOneWidget);
-    expect(find.text('Belok kiri ke Jalan Mawar.'), findsOneWidget);
-    expect(find.text('Tiba di tujuan.'), findsOneWidget);
-    expect(find.textContaining('OpenStreetMap'), findsOneWidget);
+    expect(find.text('Petunjuk arah').hitTestable(), findsOneWidget);
+    expect(
+      find.text('Belok kiri ke Jalan Mawar.').hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('Tiba di tujuan.').hitTestable(), findsOneWidget);
+    expect(find.textContaining('OpenStreetMap').hitTestable(), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('navigation-sheet-handle')));
+    // Penuh -> peek: hanya judul dan kartu manuver.
+    await tester.tap(handle);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Petunjuk arah'), findsNothing);
-    expect(find.textContaining('OpenStreetMap'), findsNothing);
-    expect(find.text('Panduan suara'), findsOneWidget);
+    expect(find.text('Petunjuk arah').hitTestable(), findsNothing);
+    expect(find.textContaining('OpenStreetMap').hitTestable(), findsNothing);
+    expect(find.text('Panduan suara').hitTestable(), findsNothing);
+    expect(find.text('Jarak tersisa').hitTestable(), findsNothing);
+    expect(find.text('Navigasi live').hitTestable(), findsOneWidget);
+    expect(
+      find.text('Mulai perjalanan di Jalan Melati.').hitTestable(),
+      findsOneWidget,
+    );
+
+    // Peek -> ringkas.
+    await tester.tap(handle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Panduan suara').hitTestable(), findsOneWidget);
+    expect(find.text('Jarak tersisa').hitTestable(), findsOneWidget);
+    expect(find.text('Petunjuk arah').hitTestable(), findsNothing);
   });
 
-  testWidgets('geser handle ke atas membuka panel', (tester) async {
+  testWidgets('geser strip jauh ke atas membuka semua langkah', (tester) async {
     await pumpNavigation(
       tester,
       locationService: _FakeLocationService(
@@ -212,12 +235,40 @@ void main() {
 
     await tester.drag(
       find.byKey(const ValueKey('navigation-sheet-handle')),
-      const Offset(0, -80),
+      const Offset(0, -400),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Petunjuk arah'), findsOneWidget);
+    expect(find.text('Petunjuk arah').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('geser strip turun dari penuh berhenti di anchor terdekat', (
+    tester,
+  ) async {
+    await pumpNavigation(
+      tester,
+      locationService: _FakeLocationService(
+        fixes: const [LocationFix(coordinate: _origin, accuracyMeters: 8)],
+      ),
+      osrmClient: _FakeOsrmClient(_route),
+    );
+    await settleNavigation(tester);
+
+    final handle = find.byKey(const ValueKey('navigation-sheet-handle'));
+
+    await tester.drag(handle, const Offset(0, -400));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Petunjuk arah').hitTestable(), findsOneWidget);
+
+    // Turun sebagian: jarak terdekat adalah anchor ringkas, bukan peek.
+    await tester.drag(handle, const Offset(0, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Petunjuk arah').hitTestable(), findsNothing);
+    expect(find.text('Panduan suara').hitTestable(), findsOneWidget);
   });
 
   testWidgets('tombol kompas beralih mode arah jalan dan utara', (

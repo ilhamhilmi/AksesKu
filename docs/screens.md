@@ -423,13 +423,10 @@ Dock tetap terlihat
 
 ```text
 Peta rute penuh (OSM) + titik pengguna berpanah
-Panel bawah ringkas:
-  Handle (ketuk/geser)
-  Jarak total · Estimasi waktu
-  Langkah aktif (teks besar)
-  [Suara: on/off]
-Panel bawah terbuka:
-  Semua langkah + atribusi OSM/OSRM
+Panel bawah dengan tiga anchor (handle/strip di atas):
+  Peek:    "Navigasi live" + akurasi + kartu manuver
+  Ringkas: + jarak/estimasi, warning, switch suara
+  Penuh:   + semua langkah + atribusi OSM/OSRM (bisa digulir)
 Tombol kembali · kompas (arah jalan/utara)
 ```
 
@@ -443,16 +440,24 @@ rute gagal, offline.
 - Panduan suara opsional; default mati.
 - Saat peta digeser, mode "ikuti lokasi" mati; tombol mengaktifkan lagi.
 - Rute gagal tidak menggambar garis karangan.
-- Panel ringkas hanya menampilkan sampai switch suara; petunjuk arah dan
-  atribusi muncul setelah panel dinaikkan (ketuk handle atau geser ke atas).
+- Panel bawah punya tiga anchor: peek (judul + akurasi + kartu manuver),
+  ringkas (sampai switch suara), dan penuh (semua langkah + atribusi).
+  Panel bebas digeser lewat strip atas dan berhenti di anchor terdekat dari
+  tinggi terakhir (bukan berdasarkan kecepatan), bukan di posisi bebas.
+- Ketuk strip menaikkan satu anchor: peek → ringkas → penuh → peek.
+  Tidak ada panah chevron; hanya strip dan label aksesibilitas.
+- Panel ringkas berhenti tepat setelah switch suara; petunjuk arah dan
+  atribusi hanya tampil di anchor penuh (atau saat panel sedang digeser).
 - Peta mengikuti arah hadap perangkat (heading-up): arah jalan selalu di atas,
   titik pengguna diletakkan sedikit di bawah tengah area peta yang terlihat.
+  Posisi peta dihitung dari tinggi anchor peek supaya tidak melompat saat
+  panel dinaikkan.
 - Tombol kompas beralih heading-up ↔ utara; memilih heading-up sekaligus
   mengaktifkan "ikuti lokasi".
 
 **Aksesibilitas:** langkah aktif diumumkan; panel langkah bisa dibaca tanpa peta;
-tombol suara punya state on/off; handle panel punya label tampilkan/sembunyikan
-petunjuk arah.
+tombol suara punya state on/off; strip panel punya label sesuai anchor
+(tampilkan ringkasan/petunjuk arah, sembunyikan petunjuk arah).
 
 ---
 

@@ -51,6 +51,9 @@ class NavigationPage extends StatefulWidget {
 
 enum _RouteStatus { idle, loading, ready, error }
 
+/// Tiga posisi berhenti panel bawah.
+enum _SheetAnchor { peek, compact, full }
+
 class _NavigationPageState extends State<NavigationPage>
     with SingleTickerProviderStateMixin {
   static const _locationUpdateMeters = 5.0;
@@ -105,13 +108,18 @@ class _NavigationPageState extends State<NavigationPage>
   final _headingNotifier = ValueNotifier<double?>(null);
   final _rotationNotifier = ValueNotifier<double>(0);
 
-  // Panel bawah: ringkas sampai switch suara, atau terbuka penuh.
-  bool _panelExpanded = false;
+  // Panel bawah: peek (kartu manuver), ringkas (sampai switch suara), penuh.
+  _SheetAnchor _anchor = _SheetAnchor.compact;
   final _panelScroll = ScrollController();
   final _summaryKey = GlobalKey();
-  double _collapsedPanelHeight = 0;
+  final _peekKey = GlobalKey();
+  final _sheetKey = GlobalKey();
+  double _peekHeight = 0;
+  double _compactHeight = 0;
+  double _fullHeight = 0;
+  double _dragHeight = 0;
+  bool _draggingSheet = false;
   double _mapViewportHeight = 0;
-  double _panelDragDy = 0;
 
   @override
   void initState() {
@@ -265,14 +273,13 @@ class _NavigationPageState extends State<NavigationPage>
   /// Jarak vertikal titik pengguna dari tengah peta (negatif = di atas).
   ///
   /// Panel bawah menutupi bagian bawah peta, jadi pengguna diletakkan di
-  /// sekitar 62% area peta yang terlihat supaya jalur di depan lebih lapang.
+  /// sekitar 62% area peta yang terlihat. Patokannya tinggi anchor terkecil
+  /// supaya peta tidak melompat saat panel dinaikkan.
   double get _anchorOffsetY {
     final height = _mapViewportHeight;
     if (height <= 0) return -80;
 
-    final collapsed = _collapsedPanelHeight > 0
-        ? _collapsedPanelHeight
-        : height * 0.42;
+    final collapsed = _peekHeight > 0 ? _peekHeight : height * 0.32;
     final visible = math.max(140.0, height - collapsed);
     return visible * 0.62 - height / 2;
   }
@@ -446,9 +453,7 @@ class _NavigationPageState extends State<NavigationPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_mapReady) return;
       final height = MediaQuery.sizeOf(context).height;
-      final bottom =
-          (_collapsedPanelHeight > 0 ? _collapsedPanelHeight : height * 0.44) +
-          16;
+      final bottom = (_compactHeight > 0 ? _compactHeight : height * 0.44) + 16;
       _mapController.fitCamera(
         CameraFit.coordinates(
           coordinates: [
@@ -759,6 +764,8 @@ class _NavigationPageState extends State<NavigationPage>
     final route = _route;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
+    _fullHeight = maxHeight;
+
     final remainingLabel = progress != null
         ? formatRouteDistance(progress.remainingMeters)
         : route != null
@@ -770,72 +777,164 @@ class _NavigationPageState extends State<NavigationPage>
         ? formatRouteDuration(route.durationSeconds)
         : '—';
 
-    final summary = _buildSummary(
-      theme,
-      progress,
-      route,
-      remainingLabel,
-      durationLabel,
-    );
+    _scheduleSummaryMeasure();
 
-    final content = _panelExpanded
-        ? SizedBox(
-            height: maxHeight,
+    return AnimatedContainer(
+      key: _sheetKey,
+      duration: _draggingSheet ? Duration.zero : _sheetDuration,
+      curve: Curves.easeOutCubic,
+      height: _sheetHeight,
+      clipBehavior: Clip.antiAlias,
+      decoration: const BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 24,
+            offset: Offset(0, -6),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          _buildHandle(),
+          Expanded(
+            // Panel ikut memperlihatkan konten selagi digeser; daftar langkah
+            // baru bisa di-scroll saat panel di anchor penuh.
             child: SingleChildScrollView(
               controller: _panelScroll,
+              physics: _sheetScrollable
+                  ? const ClampingScrollPhysics()
+                  : const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.only(bottom: AppSpacing.xl + bottomInset),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildHandle(),
-                  summary,
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.page,
-                      AppSpacing.md,
-                      AppSpacing.page,
-                      0,
+                  _buildSummary(
+                    theme,
+                    progress,
+                    route,
+                    remainingLabel,
+                    durationLabel,
+                  ),
+                  // Tetap menempati ruang walau disembunyikan supaya tinggi
+                  // anchor tidak berubah saat daftar langkah muncul/hilang.
+                  Visibility(
+                    visible: _showSteps,
+                    maintainSize: true,
+                    maintainState: true,
+                    maintainAnimation: true,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.page,
+                        AppSpacing.md,
+                        AppSpacing.page,
+                        0,
+                      ),
+                      child: _buildSteps(theme, progress, route),
                     ),
-                    child: _buildSteps(theme, progress, route),
                   ),
                 ],
               ),
             ),
-          )
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildHandle(),
-              summary,
-              SizedBox(height: AppSpacing.lg + bottomInset),
-            ],
-          );
-
-    _scheduleSummaryMeasure();
-
-    return AnimatedSize(
-      duration: _sheetDuration,
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: Container(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        clipBehavior: Clip.antiAlias,
-        decoration: const BoxDecoration(
-          color: AppColors.canvas,
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppRadius.sheet),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x1F000000),
-              blurRadius: 24,
-              offset: Offset(0, -6),
-            ),
-          ],
-        ),
-        child: content,
+        ],
       ),
     );
+  }
+
+  double get _sheetHeight =>
+      _draggingSheet ? _dragHeight : _anchorHeight(_anchor);
+
+  bool get _sheetScrollable => !_draggingSheet && _anchor == _SheetAnchor.full;
+
+  /// Bagian ringkas (statistik, warning, switch suara) tampil setelah panel
+  /// naik dari peek. Tetap menempati ruang supaya tinggi anchor stabil.
+  bool get _showCompactSections =>
+      _draggingSheet || _anchor != _SheetAnchor.peek;
+
+  /// Daftar langkah baru tampil saat panel penuh atau sedang digeser.
+  bool get _showSteps => _draggingSheet || _anchor == _SheetAnchor.full;
+
+  double _anchorHeight(_SheetAnchor anchor) {
+    final full = _fullHeight > 0 ? _fullHeight : _mapViewportHeight * 0.9;
+    final peek = _peekHeight > 0 ? _peekHeight : full * 0.34;
+    final compact = _compactHeight > 0 ? _compactHeight : full * 0.5;
+
+    return switch (anchor) {
+      _SheetAnchor.peek => math.min(peek, full),
+      _SheetAnchor.compact => math.min(compact, full),
+      _SheetAnchor.full => full,
+    };
+  }
+
+  void _startSheetDrag(DragStartDetails details) {
+    final box = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
+    setState(() {
+      _draggingSheet = true;
+      _dragHeight = box != null && box.hasSize
+          ? box.size.height
+          : _anchorHeight(_anchor);
+    });
+  }
+
+  void _updateSheetDrag(DragUpdateDetails details) {
+    final min = _anchorHeight(_SheetAnchor.peek);
+    final max = _anchorHeight(_SheetAnchor.full);
+    setState(() {
+      _dragHeight = (_dragHeight - details.delta.dy).clamp(min, max).toDouble();
+    });
+
+    if (!_showSteps && _panelScroll.hasClients && _panelScroll.offset != 0) {
+      _panelScroll.jumpTo(0);
+    }
+  }
+
+  /// Lepas drag: berhenti di anchor terdekat dari tinggi terakhir.
+  void _snapSheet() {
+    // Tap biasa juga memicu onVerticalDragCancel; abaikan bila tidak ada
+    // drag yang benar-benar dimulai.
+    if (!_draggingSheet) return;
+
+    final height = _dragHeight;
+    var nearest = _SheetAnchor.compact;
+    var best = double.infinity;
+
+    for (final anchor in _SheetAnchor.values) {
+      final distance = (_anchorHeight(anchor) - height).abs();
+      if (distance < best) {
+        best = distance;
+        nearest = anchor;
+      }
+    }
+
+    if (nearest != _SheetAnchor.full && _panelScroll.hasClients) {
+      _panelScroll.jumpTo(0);
+    }
+    setState(() {
+      _draggingSheet = false;
+      _anchor = nearest;
+    });
+  }
+
+  /// Ketuk strip: naik satu anchor, dari penuh kembali ke peek.
+  void _cycleSheet() {
+    final next = switch (_anchor) {
+      _SheetAnchor.peek => _SheetAnchor.compact,
+      _SheetAnchor.compact => _SheetAnchor.full,
+      _SheetAnchor.full => _SheetAnchor.peek,
+    };
+
+    if (next != _SheetAnchor.full && _panelScroll.hasClients) {
+      _panelScroll.jumpTo(0);
+    }
+    setState(() {
+      _draggingSheet = false;
+      _anchor = next;
+    });
   }
 
   Widget _buildSummary(
@@ -852,101 +951,131 @@ class _NavigationPageState extends State<NavigationPage>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // Bagian yang tetap terlihat di anchor peek.
+          Column(
+            key: _peekKey,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Text('Navigasi live', style: theme.textTheme.titleLarge),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Navigasi live',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  if (_accuracyMeters != null && _origin != null)
+                    Text(
+                      'Akurasi ±${_accuracyMeters!.round()} m',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                ],
               ),
-              if (_accuracyMeters != null && _origin != null)
-                Text(
-                  'Akurasi ±${_accuracyMeters!.round()} m',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.inkMuted,
+              const SizedBox(height: AppSpacing.md),
+
+              if (_locationError != null && _origin == null)
+                _buildLocationError(theme)
+              else
+                _buildManeuverCard(theme, progress),
+            ],
+          ),
+
+          // Statistik, warning, dan switch suara; disembunyikan (tetap
+          // menempati ruang) saat panel berada di anchor peek.
+          Visibility(
+            visible: _showCompactSections,
+            maintainSize: true,
+            maintainState: true,
+            maintainAnimation: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatTile(
+                        icon: Icons.route_rounded,
+                        label: 'Jarak tersisa',
+                        value: progress != null || route != null
+                            ? remainingLabel
+                            : '—',
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: _StatTile(
+                        icon: Icons.schedule_rounded,
+                        label: 'Estimasi',
+                        value: progress != null || route != null
+                            ? durationLabel
+                            : '—',
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (_locationError != null && _origin != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _WarningCard(message: _locationError!),
+                ],
+
+                if (_routeStatus == _RouteStatus.error) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _WarningCard(
+                    message:
+                        'Rute gagal dihitung. Periksa koneksi internet, lalu coba '
+                        'lagi.',
+                    actionLabel: 'Hitung ulang rute',
+                    onAction: () {
+                      _lastRouteOrigin = null;
+                      final origin = _origin;
+                      if (origin != null) unawaited(_fetchRoute(origin));
+                    },
+                  ),
+                ],
+
+                if (_tileWarning) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _WarningCard(
+                    message:
+                        'Peta tidak dapat memuat gambar jalan. Petunjuk arah teks '
+                        'tetap bisa dipakai. Koordinat tujuan: '
+                        '${widget.destination.coordinate.label}.',
+                  ),
+                ],
+
+                const SizedBox(height: AppSpacing.sm),
+                Material(
+                  color: Colors.transparent,
+                  child: SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: _voice,
+                    onChanged: (_) => unawaited(_toggleVoice()),
+                    secondary: Icon(
+                      _voice
+                          ? Icons.volume_up_rounded
+                          : Icons.volume_off_rounded,
+                      color: AppColors.primary700,
+                    ),
+                    title: Text(
+                      'Panduan suara',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    subtitle: Text(
+                      'Langkah baru dibacakan otomatis.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          if (_locationError != null && _origin == null)
-            _buildLocationError(theme)
-          else
-            _buildManeuverCard(theme, progress),
-
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Expanded(
-                child: _StatTile(
-                  icon: Icons.route_rounded,
-                  label: 'Jarak tersisa',
-                  value: progress != null || route != null
-                      ? remainingLabel
-                      : '—',
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _StatTile(
-                  icon: Icons.schedule_rounded,
-                  label: 'Estimasi',
-                  value: progress != null || route != null
-                      ? durationLabel
-                      : '—',
-                ),
-              ),
-            ],
-          ),
-
-          if (_locationError != null && _origin != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            _WarningCard(message: _locationError!),
-          ],
-
-          if (_routeStatus == _RouteStatus.error) ...[
-            const SizedBox(height: AppSpacing.md),
-            _WarningCard(
-              message:
-                  'Rute gagal dihitung. Periksa koneksi internet, lalu coba '
-                  'lagi.',
-              actionLabel: 'Hitung ulang rute',
-              onAction: () {
-                _lastRouteOrigin = null;
-                final origin = _origin;
-                if (origin != null) unawaited(_fetchRoute(origin));
-              },
-            ),
-          ],
-
-          if (_tileWarning) ...[
-            const SizedBox(height: AppSpacing.md),
-            _WarningCard(
-              message:
-                  'Peta tidak dapat memuat gambar jalan. Petunjuk arah teks '
-                  'tetap bisa dipakai. Koordinat tujuan: '
-                  '${widget.destination.coordinate.label}.',
-            ),
-          ],
-
-          const SizedBox(height: AppSpacing.sm),
-          Material(
-            color: Colors.transparent,
-            child: SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _voice,
-              onChanged: (_) => unawaited(_toggleVoice()),
-              secondary: Icon(
-                _voice ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                color: AppColors.primary700,
-              ),
-              title: Text('Panduan suara', style: theme.textTheme.titleSmall),
-              subtitle: Text(
-                'Langkah baru dibacakan otomatis.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.inkMuted,
-                ),
-              ),
+              ],
             ),
           ),
         ],
@@ -1000,85 +1129,74 @@ class _NavigationPageState extends State<NavigationPage>
   }
 
   Widget _buildHandle() {
+    final label = switch (_anchor) {
+      _SheetAnchor.peek => 'Tampilkan ringkasan navigasi',
+      _SheetAnchor.compact => 'Tampilkan petunjuk arah',
+      _SheetAnchor.full => 'Sembunyikan petunjuk arah',
+    };
+
     return Semantics(
       button: true,
-      label: _panelExpanded
-          ? 'Sembunyikan petunjuk arah'
-          : 'Tampilkan petunjuk arah',
-      hint: 'Geser panel ke atas atau ke bawah',
+      label: label,
+      hint: 'Geser panel ke atas atau ke bawah, atau ketuk untuk pindah',
       child: GestureDetector(
         key: const ValueKey('navigation-sheet-handle'),
         behavior: HitTestBehavior.opaque,
-        onTap: _togglePanel,
-        onVerticalDragUpdate: (details) => _panelDragDy += details.delta.dy,
-        onVerticalDragCancel: () => _panelDragDy = 0,
-        onVerticalDragEnd: (details) {
-          final velocity = details.primaryVelocity ?? 0;
-          if (_panelDragDy < -24 || velocity < -250) {
-            _setPanelExpanded(true);
-          } else if (_panelDragDy > 24 || velocity > 250) {
-            _setPanelExpanded(false);
-          }
-          _panelDragDy = 0;
-        },
+        onTap: _cycleSheet,
+        onVerticalDragStart: _startSheetDrag,
+        onVerticalDragUpdate: _updateSheetDrag,
+        onVerticalDragCancel: _snapSheet,
+        onVerticalDragEnd: (_) => _snapSheet(),
         child: SizedBox(
           height: _handleHeight,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.line,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
-              const SizedBox(height: 4),
-              Icon(
-                _panelExpanded
-                    ? Icons.keyboard_arrow_down_rounded
-                    : Icons.keyboard_arrow_up_rounded,
-                size: 18,
-                color: AppColors.inkMuted,
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// Ukur tinggi ringkasan supaya titik pengguna tetap di area peta yang
-  /// terlihat, berapa pun tinggi kartu error/warning saat itu.
+  /// Ukur tinggi anchor peek dan ringkas supaya panel berhenti tepat di
+  /// kontennya, berapa pun tinggi kartu error/warning saat itu.
   void _scheduleSummaryMeasure() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      final box = _summaryKey.currentContext?.findRenderObject() as RenderBox?;
-      if (box == null || !box.hasSize) return;
+      final summaryBox =
+          _summaryKey.currentContext?.findRenderObject() as RenderBox?;
+      final peekBox = _peekKey.currentContext?.findRenderObject() as RenderBox?;
+      if (summaryBox == null || !summaryBox.hasSize) return;
+      if (peekBox == null || !peekBox.hasSize) return;
 
-      final total =
-          box.size.height +
-          _handleHeight +
-          AppSpacing.lg +
-          MediaQuery.paddingOf(context).bottom;
-      if ((total - _collapsedPanelHeight).abs() < 1) return;
+      final inset = MediaQuery.paddingOf(context).bottom;
+      final compact = math.min(
+        summaryBox.size.height + _handleHeight + AppSpacing.lg + inset,
+        _fullHeight > 0 ? _fullHeight : double.infinity,
+      );
+      final peek = math.min(
+        peekBox.size.height + _handleHeight + AppSpacing.sm + inset,
+        compact,
+      );
 
-      setState(() => _collapsedPanelHeight = total);
+      if ((compact - _compactHeight).abs() < 1 &&
+          (peek - _peekHeight).abs() < 1) {
+        return;
+      }
+
+      setState(() {
+        _compactHeight = compact;
+        _peekHeight = peek;
+      });
       if (_followUser) _recenterOnUser();
     });
-  }
-
-  void _togglePanel() => _setPanelExpanded(!_panelExpanded);
-
-  void _setPanelExpanded(bool expanded) {
-    if (_panelExpanded == expanded) return;
-
-    if (!expanded && _panelScroll.hasClients) {
-      _panelScroll.jumpTo(0);
-    }
-    setState(() => _panelExpanded = expanded);
   }
 
   Widget _buildLocationError(ThemeData theme) {
