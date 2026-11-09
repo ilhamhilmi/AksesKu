@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/profile/user_posts_page.dart';
+import 'package:hci_flutter/models/place_category.dart';
+import 'package:hci_flutter/models/post.dart';
+
+import 'fakes/fake_place_repository.dart';
+
+Post _post(String id, String name, String posterId) => Post(
+  id: id,
+  placeName: name,
+  posterName: 'Dinda Prameswari',
+  posterId: posterId,
+  category: PlaceCategory.wisata,
+  story: 'Jalur masuk landai.',
+  coverImageUrl: 'https://example.com/$id.jpg',
+  likeCount: 3,
+  facilities: const [],
+  postedAt: DateTime(2026, 11, 1),
+);
+
+void main() {
+  testWidgets('menampilkan semua postingan milik pengguna itu saja', (
+    tester,
+  ) async {
+    final repository = FakePlaceRepository(
+      posts: [
+        _post('a', 'Taman Suropati', 'user-1'),
+        _post('b', 'Kopi Braga', 'user-1'),
+        _post('c', 'Stasiun Bandung', 'user-2'),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: UserPostsPage(
+          repository: repository,
+          userId: 'user-1',
+          title: 'Dinda Prameswari',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Dinda Prameswari'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Taman Suropati'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('Kopi Braga'), findsOneWidget);
+    expect(find.text('Stasiun Bandung'), findsNothing);
+  });
+}

@@ -86,6 +86,7 @@ abstract interface class PlaceRepository {
     PostSort sort,
     int limit,
     int offset,
+    String? userId,
   });
 
   Future<List<String>> fetchPhotoUrls(String placeId);
@@ -244,9 +245,12 @@ class SupabasePlaceRepository implements PlaceRepository {
     PostSort sort = PostSort.newest,
     int limit = 20,
     int offset = 0,
+    String? userId,
   }) async {
     try {
       var request = _client.from('place_feed').select();
+
+      if (userId != null) request = request.eq('created_by', userId);
 
       if (categories.isNotEmpty) {
         // shortcut: enum SHOPPING belum ada di database, tambahkan saat fase tulis.

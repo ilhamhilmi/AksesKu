@@ -12,7 +12,7 @@ import '../navigation/open_navigation.dart';
 
 /// Detail tempat yang dibuka dari tombol "Lihat Detail" di kartu timeline.
 ///
-/// UI-only: galeri dan komentar masih contoh. State like disinkronkan ke
+/// UI-only: komentar belum disimpan ke server. State like disinkronkan ke
 /// pemanggil lewat [onLikeChanged] supaya kartu di Beranda ikut berubah.
 class PlaceDetailPage extends StatefulWidget {
   const PlaceDetailPage({
@@ -39,18 +39,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   late List<String> _photos = widget.post.gallery;
   final _commentController = TextEditingController();
   final _commentScrollController = ScrollController();
-  final _comments = <_Comment>[
-    const _Comment(
-      author: 'Sari',
-      text: 'Informasi ini sangat membantu. Terima kasih sudah berbagi!',
-      time: '2 hari lalu',
-    ),
-    const _Comment(
-      author: 'Budi',
-      text: 'Aku pernah ke sini, akses masuknya memang mudah.',
-      time: '1 hari lalu',
-    ),
-  ];
+  final _comments = <_Comment>[];
 
   @override
   void initState() {
@@ -323,25 +312,33 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 320),
-            child: Scrollbar(
-              controller: _commentScrollController,
-              thumbVisibility: _comments.length > 3,
-              child: ListView.separated(
+          if (_comments.isEmpty)
+            Text(
+              'Belum ada komentar.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.inkMuted,
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: Scrollbar(
                 controller: _commentScrollController,
-                primary: false,
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                physics: const ClampingScrollPhysics(),
-                itemCount: _comments.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: AppSpacing.md),
-                itemBuilder: (context, index) =>
-                    _CommentTile(comment: _comments[index]),
+                thumbVisibility: _comments.length > 3,
+                child: ListView.separated(
+                  controller: _commentScrollController,
+                  primary: false,
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  physics: const ClampingScrollPhysics(),
+                  itemCount: _comments.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: AppSpacing.md),
+                  itemBuilder: (context, index) =>
+                      _CommentTile(comment: _comments[index]),
+                ),
               ),
             ),
-          ),
           const SizedBox(height: AppSpacing.md),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,

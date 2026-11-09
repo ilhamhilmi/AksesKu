@@ -5,6 +5,7 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
 import '../menu/menu_page.dart';
+import 'user_posts_page.dart';
 
 /// Profil pengguna: identitas, statistik, dan grid postingan.
 class ProfilePage extends StatefulWidget {
@@ -64,6 +65,23 @@ class _ProfilePageState extends State<ProfilePage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openPosts() {
+    final repository = widget.repository;
+    final user = repository?.currentUser;
+    if (repository == null || user == null) return;
+
+    final name = (_profile?.name ?? '').trim();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => UserPostsPage(
+          repository: repository,
+          userId: user.id,
+          title: name.isEmpty ? user.name : name,
+        ),
+      ),
+    );
   }
 
   @override
@@ -250,13 +268,15 @@ class _ProfilePageState extends State<ProfilePage> {
       itemCount: posts.length,
       itemBuilder: (context, index) {
         final post = posts[index];
-        if (post.coverUrl.isEmpty) {
-          return const _ThumbPlaceholder();
-        }
-        return Image.network(
-          post.coverUrl,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const _ThumbPlaceholder(),
+        return GestureDetector(
+          onTap: _openPosts,
+          child: post.coverUrl.isEmpty
+              ? const _ThumbPlaceholder()
+              : Image.network(
+                  post.coverUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const _ThumbPlaceholder(),
+                ),
         );
       },
     );

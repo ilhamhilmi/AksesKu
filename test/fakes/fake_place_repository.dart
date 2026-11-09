@@ -55,11 +55,16 @@ class FakePlaceRepository implements PlaceRepository {
     PostSort sort = PostSort.newest,
     int limit = 20,
     int offset = 0,
+    String? userId,
   }) async {
     lastSort = sort;
     lastCategories = categories;
     lastFacilities = facilities;
-    return posts;
+    if (userId == null) return posts;
+    return [
+      for (final post in posts)
+        if (post.posterId == userId) post,
+    ];
   }
 
   @override
