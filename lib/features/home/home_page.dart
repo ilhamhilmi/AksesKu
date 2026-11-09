@@ -6,6 +6,7 @@ import '../../design_system/app_tokens.dart';
 import '../../design_system/app_typography.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
+import '../../widgets/post_menu.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 
@@ -341,6 +342,15 @@ class _HomePageState extends State<HomePage> {
             onLike: () => _toggleLike(post),
             onDetail: () => _openDetail(post),
             onNavigate: () => openNavigationForPost(context, post),
+            onMenu: () => showPostMenu(
+              context,
+              post: post,
+              repository: widget.repository,
+              onDeleted: () => setState(() {
+                _posts.removeWhere((item) => item.id == post.id);
+                _likedIds.remove(post.id);
+              }),
+            ),
           );
         },
       ),

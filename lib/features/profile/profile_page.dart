@@ -67,13 +67,13 @@ class _ProfilePageState extends State<ProfilePage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _openPosts() {
+  Future<void> _openPosts() async {
     final repository = widget.repository;
     final user = repository?.currentUser;
     if (repository == null || user == null) return;
 
     final name = (_profile?.name ?? '').trim();
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => UserPostsPage(
           repository: repository,
@@ -82,6 +82,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
+    if (mounted) await _load();
   }
 
   @override

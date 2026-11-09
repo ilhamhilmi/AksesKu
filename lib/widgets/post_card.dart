@@ -18,6 +18,7 @@ class PostCard extends StatelessWidget {
     required this.onLike,
     required this.onDetail,
     required this.onNavigate,
+    required this.onMenu,
   });
 
   final Post post;
@@ -25,6 +26,7 @@ class PostCard extends StatelessWidget {
   final VoidCallback onLike;
   final VoidCallback onDetail;
   final VoidCallback onNavigate;
+  final VoidCallback onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -46,12 +48,24 @@ class PostCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
               AppSpacing.md,
-              AppSpacing.lg,
+              AppSpacing.sm,
               AppSpacing.md,
             ),
-            child: PosterRow(
-              name: post.posterName,
-              posterLikeTotal: post.posterLikeTotal,
+            child: Row(
+              children: [
+                Expanded(
+                  child: PosterRow(
+                    name: post.posterName,
+                    posterLikeTotal: post.posterLikeTotal,
+                  ),
+                ),
+                IconButton(
+                  onPressed: onMenu,
+                  tooltip: 'Menu postingan',
+                  color: AppColors.inkMuted,
+                  icon: const Icon(Icons.more_vert_rounded),
+                ),
+              ],
             ),
           ),
           _Cover(post: post),

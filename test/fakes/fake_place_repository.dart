@@ -141,6 +141,14 @@ class FakePlaceRepository implements PlaceRepository {
     lastPostPhotos = photos;
   }
 
+  /// ID dari pemanggilan deletePost terakhir, dipakai test.
+  String? lastDeletedId;
+
+  @override
+  Future<void> deletePost(String placeId) async {
+    lastDeletedId = placeId;
+  }
+
   @override
   Future<void> signOut() async {
     signedIn = false;

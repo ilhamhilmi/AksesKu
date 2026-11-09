@@ -108,6 +108,9 @@ abstract interface class PlaceRepository {
     required List<PostPhoto> photos,
   });
 
+  /// Hapus postingan milik pengguna yang sedang masuk beserta fotonya.
+  Future<void> deletePost(String placeId);
+
   /// Total like per pembuat postingan. Gagal = map kosong (badge tidak tampil).
   Future<Map<String, int>> fetchLikeTotals(Iterable<String> userIds);
 
@@ -375,7 +378,9 @@ class SupabasePlaceRepository implements PlaceRepository {
           'p_name': name,
           'p_category': _categoryToDb(category),
           'p_description': description,
-          'p_facilities': [for (final facility in facilities) _facilityToDb(facility)],
+          'p_facilities': [
+            for (final facility in facilities) _facilityToDb(facility),
+          ],
           'p_latitude': latitude,
           'p_longitude': longitude,
           'p_photo_urls': urls,
@@ -394,6 +399,35 @@ class SupabasePlaceRepository implements PlaceRepository {
         'Gagal mengunggah foto atau menyimpan postingan. Periksa koneksi lalu coba lagi.',
       );
     }
+  }
+
+  @override
+  Future<void> deletePost(String placeId) async {
+    if (_client.auth.currentUser == null) throw const AuthRequiredException();
+
+    // URL diambil sebelum baris place_photos ikut terhapus lewat cascade.
+    final urls = await fetchPhotoUrls(placeId);
+
+    try {
+      await _client.rpc('delete_place_post', params: {'p_place_id': placeId});
+    } on PostgrestException catch (error) {
+      if (error.code == '42501') throw const AuthRequiredException();
+      if (error.code == 'P0002') {
+        throw const PlaceDataException('Postingan tidak ditemukan.');
+      }
+      throw const PlaceDataException('Gagal menghapus postingan. Coba lagi.');
+    } catch (_) {
+      throw const PlaceDataException(
+        'Gagal menghapus postingan. Periksa koneksi lalu coba lagi.',
+      );
+    }
+
+    final paths = <String>[];
+    for (final url in urls) {
+      final path = _storagePath(url);
+      if (path != null) paths.add(path);
+    }
+    await _removeUploads(paths);
   }
 
   Future<void> _removeUploads(List<String> paths) async {
@@ -424,6 +458,12 @@ class SupabasePlaceRepository implements PlaceRepository {
       throw const PlaceDataException('Gagal memuat foto tempat.');
     }
   }
+}
+
+String? _storagePath(String url) {
+  const marker = '/place-photos/';
+  final index = url.indexOf(marker);
+  return index < 0 ? null : url.substring(index + marker.length);
 }
 
 String _contentType(String extension) =>

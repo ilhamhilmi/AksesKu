@@ -28,6 +28,7 @@ void main() {
     var likes = 0;
     var details = 0;
     var navigations = 0;
+    var menus = 0;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -41,6 +42,7 @@ void main() {
               onLike: () => likes++,
               onDetail: () => details++,
               onNavigate: () => navigations++,
+              onMenu: () => menus++,
             ),
           ),
         ),
@@ -61,9 +63,11 @@ void main() {
     await tester.tap(find.text('Lihat Detail'));
     await tester.tap(find.text('Navigasi'));
     await tester.tap(find.byIcon(Icons.thumb_up_alt_outlined));
+    await tester.tap(find.byTooltip('Menu postingan'));
 
     expect(details, 1);
     expect(navigations, 1);
     expect(likes, 1);
+    expect(menus, 1);
   });
 }

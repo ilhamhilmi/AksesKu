@@ -9,6 +9,7 @@ import '../../models/facility.dart';
 import '../../models/place_category.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
+import '../../widgets/post_menu.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 
@@ -647,6 +648,15 @@ class _SearchPageState extends State<SearchPage> {
               onLike: () => _toggleLike(post),
               onDetail: () => _openDetail(post),
               onNavigate: () => openNavigationForPost(context, post),
+              onMenu: () => showPostMenu(
+                context,
+                post: post,
+                repository: widget.repository,
+                onDeleted: () => setState(() {
+                  _results?.removeWhere((item) => item.id == post.id);
+                  _likedIds.remove(post.id);
+                }),
+              ),
             ),
             const SizedBox(height: AppSpacing.lg),
           ],
