@@ -108,6 +108,34 @@ class FakePlaceRepository implements PlaceRepository {
     return {for (final id in userIds) id: total};
   }
 
+  /// Nilai dari pemanggilan createPost terakhir, dipakai test.
+  String? lastPostName;
+  PlaceCategory? lastPostCategory;
+  String? lastPostDescription;
+  Set<Facility>? lastPostFacilities;
+  double? lastPostLatitude;
+  double? lastPostLongitude;
+  List<PostPhoto>? lastPostPhotos;
+
+  @override
+  Future<void> createPost({
+    required String name,
+    required PlaceCategory category,
+    required String description,
+    required Set<Facility> facilities,
+    required double latitude,
+    required double longitude,
+    required List<PostPhoto> photos,
+  }) async {
+    lastPostName = name;
+    lastPostCategory = category;
+    lastPostDescription = description;
+    lastPostFacilities = facilities;
+    lastPostLatitude = latitude;
+    lastPostLongitude = longitude;
+    lastPostPhotos = photos;
+  }
+
   @override
   Future<void> signOut() async {
     signedIn = false;

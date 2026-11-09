@@ -8,9 +8,12 @@ import '../menu/menu_page.dart';
 
 /// Profil pengguna: identitas, statistik, dan grid postingan.
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, this.repository});
+  const ProfilePage({super.key, this.repository, this.refreshToken = 0});
 
   final PlaceRepository? repository;
+
+  /// Berubah saat ada postingan baru; memicu muat ulang profil.
+  final int refreshToken;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -25,6 +28,12 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(ProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken) _load();
   }
 
   Future<void> _load() async {

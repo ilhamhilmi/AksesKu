@@ -11,9 +11,12 @@ import '../navigation/open_navigation.dart';
 
 /// Beranda: timeline postingan orang lain dari Supabase.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.repository});
+  const HomePage({super.key, this.repository, this.refreshToken = 0});
 
   final PlaceRepository? repository;
+
+  /// Berubah saat ada postingan baru; memicu muat ulang feed.
+  final int refreshToken;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -37,6 +40,14 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _scrollController.addListener(_onScroll);
     _loadFirstPage();
+  }
+
+  @override
+  void didUpdateWidget(HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken == oldWidget.refreshToken) return;
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    _loadFirstPage(showLoading: false);
   }
 
   @override

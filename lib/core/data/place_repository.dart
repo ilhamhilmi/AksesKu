@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/facility.dart';
@@ -27,6 +29,16 @@ class LikeResult {
 
   final bool liked;
   final int likeCount;
+}
+
+/// Foto yang akan diunggah bersama postingan baru.
+class PostPhoto {
+  const PostPhoto({required this.bytes, required this.extension});
+
+  final Uint8List bytes;
+
+  /// Tanpa titik: `jpg`, `png`, atau `webp`.
+  final String extension;
 }
 
 class UserPostThumb {
@@ -83,6 +95,17 @@ abstract interface class PlaceRepository {
   Future<LikeResult> toggleLike(String placeId);
 
   Future<Set<String>> fetchLikedPlaceIds(Iterable<String> placeIds);
+
+  /// Unggah foto lalu buat postingan yang langsung tayang.
+  Future<void> createPost({
+    required String name,
+    required PlaceCategory category,
+    required String description,
+    required Set<Facility> facilities,
+    required double latitude,
+    required double longitude,
+    required List<PostPhoto> photos,
+  });
 
   /// Total like per pembuat postingan. Gagal = map kosong (badge tidak tampil).
   Future<Map<String, int>> fetchLikeTotals(Iterable<String> userIds);
@@ -312,6 +335,73 @@ class SupabasePlaceRepository implements PlaceRepository {
   }
 
   @override
+  Future<void> createPost({
+    required String name,
+    required PlaceCategory category,
+    required String description,
+    required Set<Facility> facilities,
+    required double latitude,
+    required double longitude,
+    required List<PostPhoto> photos,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw const AuthRequiredException();
+
+    final bucket = _client.storage.from('place-photos');
+    final paths = <String>[];
+    final urls = <String>[];
+
+    try {
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      for (var i = 0; i < photos.length; i++) {
+        final photo = photos[i];
+        final path = '${user.id}/$stamp-$i.${photo.extension}';
+        await bucket.uploadBinary(
+          path,
+          photo.bytes,
+          fileOptions: FileOptions(contentType: _contentType(photo.extension)),
+        );
+        paths.add(path);
+        urls.add(bucket.getPublicUrl(path));
+      }
+
+      await _client.rpc(
+        'create_place_post',
+        params: {
+          'p_name': name,
+          'p_category': _categoryToDb(category),
+          'p_description': description,
+          'p_facilities': [for (final facility in facilities) _facilityToDb(facility)],
+          'p_latitude': latitude,
+          'p_longitude': longitude,
+          'p_photo_urls': urls,
+        },
+      );
+    } on PostgrestException catch (error) {
+      await _removeUploads(paths);
+      if (error.code == '42501') throw const AuthRequiredException();
+      if (error.code == '22023') {
+        throw const PlaceDataException('Periksa kembali isian postinganmu.');
+      }
+      throw const PlaceDataException('Gagal menyimpan postingan. Coba lagi.');
+    } catch (_) {
+      await _removeUploads(paths);
+      throw const PlaceDataException(
+        'Gagal mengunggah foto atau menyimpan postingan. Periksa koneksi lalu coba lagi.',
+      );
+    }
+  }
+
+  Future<void> _removeUploads(List<String> paths) async {
+    if (paths.isEmpty) return;
+    try {
+      await _client.storage.from('place-photos').remove(paths);
+    } catch (_) {
+      // Sisa file tanpa baris place_photos tidak tampil di mana pun.
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     await _client.auth.signOut();
   }
@@ -331,6 +421,9 @@ class SupabasePlaceRepository implements PlaceRepository {
     }
   }
 }
+
+String _contentType(String extension) =>
+    extension == 'jpg' ? 'image/jpeg' : 'image/$extension';
 
 String? _safeKeyword(String? query) {
   final safe = query?.trim().replaceAll(RegExp(r'[,()%]'), ' ').trim();

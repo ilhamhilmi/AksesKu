@@ -5,19 +5,34 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../core/data/place_repository.dart';
+import '../../core/location/location_service.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
+import 'create_post_page.dart';
 
 /// Halaman Buat Postingan (tab "+").
 ///
 /// Kamera belakang langsung aktif saat tab dibuka. Izin kamera hanya diminta
-/// kalau belum diberikan. Foto hasil kamera/galeri disimpan di [picked] untuk
-/// dipakai form posting berikutnya.
+/// kalau belum diberikan. Setelah foto diambil/dipilih, form detail postingan
+/// dibuka; batal = foto dibuang dan kamera kembali aktif.
 class CreatePage extends StatefulWidget {
-  const CreatePage({super.key, this.active = true});
+  const CreatePage({
+    super.key,
+    this.active = true,
+    this.repository,
+    this.locationService,
+    this.onPosted,
+  });
 
   /// Tab sedang terlihat. Kamera dimatikan saat tab ditinggalkan.
   final bool active;
+
+  final PlaceRepository? repository;
+  final LocationService? locationService;
+
+  /// Dipanggil setelah postingan berhasil dibuat.
+  final VoidCallback? onPosted;
 
   @override
   State<CreatePage> createState() => _CreatePageState();
@@ -182,18 +197,22 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
     final controller = _controller;
     if (controller == null || _status != _CameraStatus.ready) return;
 
+    final XFile photo;
     try {
-      final photo = await controller.takePicture();
-      if (!mounted) return;
-      setState(() {
-        _picked = photo;
-        _controller = null;
-        _status = _CameraStatus.loading;
-      });
-      await controller.dispose();
+      photo = await controller.takePicture();
     } catch (_) {
       _showMessage('Gagal mengambil foto.');
+      return;
     }
+
+    if (!mounted) return;
+    setState(() {
+      _picked = photo;
+      _controller = null;
+      _status = _CameraStatus.loading;
+    });
+    await controller.dispose();
+    await _openForm(photo);
   }
 
   Future<void> _pickFromGallery() async {
@@ -216,6 +235,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
           _status = _CameraStatus.loading;
         });
         await controller?.dispose();
+        await _openForm(photo);
       } else if (_controller == null && _picked == null) {
         await _startCamera(resetToBack: false);
       }
@@ -223,6 +243,41 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
       _showMessage('Gagal membuka galeri.');
     } finally {
       _picking = false;
+    }
+  }
+
+  /// Buka form detail untuk [file]; batal = buang foto, kembali ke kamera.
+  Future<void> _openForm(XFile file) async {
+    final repository = widget.repository;
+    if (repository == null) {
+      _showMessage('Database belum dikonfigurasi.');
+      setState(() => _picked = null);
+      await _startCamera(resetToBack: false);
+      return;
+    }
+
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+
+    final posted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => CreatePostPage(
+          repository: repository,
+          initialPhoto: PostPhoto(
+            bytes: bytes,
+            extension: photoExtensionOf(file.path),
+          ),
+          locationService: widget.locationService,
+        ),
+      ),
+    );
+    if (!mounted) return;
+
+    setState(() => _picked = null);
+    if (posted == true) {
+      widget.onPosted?.call();
+    } else {
+      await _startCamera(resetToBack: false);
     }
   }
 

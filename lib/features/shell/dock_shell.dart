@@ -64,9 +64,19 @@ class _DockShellState extends State<DockShell> {
 
   int _selectedIndex = 0;
 
+  /// Dinaikkan setelah posting supaya Beranda dan Profil memuat ulang.
+  int _feedVersion = 0;
+
   void _select(int index) {
     if (index == _selectedIndex) return;
     setState(() => _selectedIndex = index);
+  }
+
+  void _onPosted() {
+    setState(() {
+      _feedVersion++;
+      _selectedIndex = 0;
+    });
   }
 
   @override
@@ -83,11 +93,21 @@ class _DockShellState extends State<DockShell> {
   }
 
   Widget _buildPage(int index) => switch (index) {
-    0 => HomePage(repository: widget.placeRepository),
+    0 => HomePage(
+      repository: widget.placeRepository,
+      refreshToken: _feedVersion,
+    ),
     1 => SearchPage(repository: widget.placeRepository),
-    2 => CreatePage(active: _selectedIndex == 2),
+    2 => CreatePage(
+      active: _selectedIndex == 2,
+      repository: widget.placeRepository,
+      onPosted: _onPosted,
+    ),
     3 => const ColoredBox(color: AppColors.canvas, child: SizedBox.expand()),
-    _ => ProfilePage(repository: widget.placeRepository),
+    _ => ProfilePage(
+      repository: widget.placeRepository,
+      refreshToken: _feedVersion,
+    ),
   };
 
   Widget _buildDock() {
