@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/home/home_page.dart';
+import 'package:hci_flutter/features/notifications/notifications_page.dart';
 import 'package:hci_flutter/widgets/post_card.dart';
 
 import 'fakes/fake_place_repository.dart';
@@ -93,5 +96,54 @@ void main() {
 
     expect(find.text('Detail Tempat'), findsOneWidget);
     expect(find.text('Laporkan'), findsOneWidget);
+  });
+
+  testWidgets('lonceng membuka halaman notifikasi', (tester) async {
+    await pumpHome(tester);
+
+    await tester.tap(find.byTooltip('Notifikasi'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NotificationsPage), findsOneWidget);
+  });
+
+  testWidgets('badge lonceng hilang setelah notifikasi dibuka', (tester) async {
+    final repository = FakePlaceRepository(
+      posts: [samplePost],
+      unreadNotifications: 3,
+    );
+    await pumpHome(tester, repository: repository);
+
+    final badge = find.byKey(const ValueKey('notification-badge'));
+    expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
+
+    await tester.tap(find.byTooltip('Notifikasi'));
+    await tester.pumpAndSettle();
+    expect(repository.unreadNotifications, 0);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+  });
+
+  testWidgets('badge lonceng muncul saat notifikasi realtime masuk', (
+    tester,
+  ) async {
+    final changes = StreamController<void>.broadcast();
+    addTearDown(changes.close);
+    final repository = FakePlaceRepository(
+      posts: [samplePost],
+      notificationChanges: changes.stream,
+    );
+    await pumpHome(tester, repository: repository);
+
+    final badge = find.byKey(const ValueKey('notification-badge'));
+    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse);
+
+    repository.unreadNotifications = 4;
+    changes.add(null);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
   });
 }

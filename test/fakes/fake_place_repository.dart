@@ -24,6 +24,9 @@ class FakePlaceRepository implements PlaceRepository {
   FakePlaceRepository({
     this.posts = const [],
     this.photoUrls = const [],
+    this.notifications = const [],
+    this.unreadNotifications = 0,
+    this.notificationChanges,
     Set<String> likedIds = const {},
     this.authUser = const AuthUser(
       id: 'user-1',
@@ -34,6 +37,9 @@ class FakePlaceRepository implements PlaceRepository {
 
   final List<Post> posts;
   final List<String> photoUrls;
+  final List<MobileNotification> notifications;
+  int unreadNotifications;
+  final Stream<void>? notificationChanges;
   final Set<String> likedIds;
   final AuthUser authUser;
 
@@ -112,6 +118,27 @@ class FakePlaceRepository implements PlaceRepository {
     final total = posts.fold(0, (sum, post) => sum + post.likeCount);
     return {for (final id in userIds) id: total};
   }
+
+  @override
+  Future<List<MobileNotification>> fetchNotifications() async {
+    if (!signedIn) throw const AuthRequiredException();
+    return notifications;
+  }
+
+  @override
+  Future<int> fetchUnreadNotificationCount() async {
+    if (!signedIn) return 0;
+    return unreadNotifications;
+  }
+
+  @override
+  Future<void> markNotificationsRead() async {
+    unreadNotifications = 0;
+  }
+
+  @override
+  Stream<void> watchNotifications() =>
+      notificationChanges ?? const Stream<void>.empty();
 
   /// Nilai dari pemanggilan createPost terakhir, dipakai test.
   String? lastPostName;

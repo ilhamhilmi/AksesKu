@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -71,6 +72,46 @@ class UserProfileData {
   int get postCount => posts.length;
 }
 
+enum MobileNotificationType { like, badge }
+
+/// Satu baris kotak masuk: like yang digabung per postingan, atau upgrade badge.
+class MobileNotification {
+  const MobileNotification({
+    required this.id,
+    required this.type,
+    this.coverUrl = '',
+    this.actorNames = const [],
+    this.actorAvatars = const [],
+    this.likeTotal = 0,
+    this.level = 0,
+  });
+
+  final String id;
+  final MobileNotificationType type;
+  final String coverUrl;
+
+  /// Penyuka terbaru lebih dulu, maksimal 2.
+  final List<String> actorNames;
+  final List<String> actorAvatars;
+  final int likeTotal;
+
+  /// 1 = 25 like, 2 = 50 like, 3 = 100 like.
+  final int level;
+
+  String get likeDescription {
+    final latest = actorNames.isEmpty ? 'Seseorang' : actorNames.first;
+    final others = likeTotal - 1;
+    if (others <= 0) return '$latest merasa terbantu oleh postingan kamu';
+    return '$latest dan $others lainnya merasa terbantu oleh postingan kamu';
+  }
+
+  String get badgeDescription => switch (level) {
+    1 => 'Kamu mendapat badge Mulai Membantu',
+    2 => 'Kamu mendapat badge Rajin Membantu',
+    _ => 'Kamu mendapat badge Teladan Membantu',
+  };
+}
+
 class AuthRequiredException implements Exception {
   const AuthRequiredException();
 }
@@ -113,6 +154,18 @@ abstract interface class PlaceRepository {
 
   /// Total like per pembuat postingan. Gagal = map kosong (badge tidak tampil).
   Future<Map<String, int>> fetchLikeTotals(Iterable<String> userIds);
+
+  /// Kotak masuk pengguna yang sedang masuk, terbaru lebih dulu.
+  Future<List<MobileNotification>> fetchNotifications();
+
+  /// Jumlah notifikasi belum dibaca untuk badge lonceng.
+  Future<int> fetchUnreadNotificationCount();
+
+  /// Tandai semua notifikasi pengguna sudah dibaca.
+  Future<void> markNotificationsRead();
+
+  /// Perubahan notifikasi pengguna dari Supabase Realtime.
+  Stream<void> watchNotifications();
 
   Future<void> signOut();
 }
@@ -342,6 +395,92 @@ class SupabasePlaceRepository implements PlaceRepository {
   }
 
   @override
+  Future<List<MobileNotification>> fetchNotifications() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw const AuthRequiredException();
+
+    // shortcut: maksimal 50 notifikasi terbaru; tambah paging kalau perlu.
+    try {
+      final rows = await _client
+          .from('mobile_notifications')
+          .select()
+          .eq('user_id', user.id)
+          .order('updated_at', ascending: false)
+          .limit(50);
+      return [for (final row in rows) mobileNotificationFromJson(row)];
+    } on PostgrestException {
+      throw const PlaceDataException('Gagal memuat notifikasi. Coba lagi.');
+    } catch (_) {
+      throw const PlaceDataException(
+        'Gagal memuat notifikasi. Periksa koneksi lalu coba lagi.',
+      );
+    }
+  }
+
+  @override
+  Future<int> fetchUnreadNotificationCount() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return 0;
+
+    try {
+      return await _client
+          .from('mobile_notifications')
+          .count()
+          .eq('user_id', user.id)
+          .isFilter('read_at', null);
+    } catch (_) {
+      // Badge lonceng opsional: jangan ganggu beranda kalau gagal.
+      return 0;
+    }
+  }
+
+  @override
+  Future<void> markNotificationsRead() async {
+    if (_client.auth.currentUser == null) return;
+
+    try {
+      await _client.rpc('mark_mobile_notifications_read');
+    } catch (_) {
+      // Gagal menandai bukan alasan menahan daftar notifikasi.
+    }
+  }
+
+  @override
+  Stream<void> watchNotifications() {
+    final user = _client.auth.currentUser;
+    if (user == null) return const Stream<void>.empty();
+
+    late final StreamController<void> controller;
+    RealtimeChannel? channel;
+
+    controller = StreamController<void>(
+      onListen: () {
+        channel = _client
+            .channel('mobile-notifications-${user.id}')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'mobile_notifications',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'user_id',
+                value: user.id,
+              ),
+              callback: (_) => controller.add(null),
+            )
+            .subscribe();
+      },
+      onCancel: () async {
+        final active = channel;
+        channel = null;
+        if (active != null) await _client.removeChannel(active);
+      },
+    );
+
+    return controller.stream;
+  }
+
+  @override
   Future<void> createPost({
     required String name,
     required PlaceCategory category,
@@ -472,6 +611,24 @@ String _contentType(String extension) =>
 String? _safeKeyword(String? query) {
   final safe = query?.trim().replaceAll(RegExp(r'[,()%]'), ' ').trim();
   return safe == null || safe.isEmpty ? null : safe;
+}
+
+MobileNotification mobileNotificationFromJson(Map<String, dynamic> json) {
+  return MobileNotification(
+    id: json['id'] as String,
+    type: json['type'] == 'BADGE'
+        ? MobileNotificationType.badge
+        : MobileNotificationType.like,
+    coverUrl: json['cover_url'] as String? ?? '',
+    actorNames:
+        (json['actor_names'] as List?)?.whereType<String>().toList() ??
+        const [],
+    actorAvatars:
+        (json['actor_avatars'] as List?)?.whereType<String>().toList() ??
+        const [],
+    likeTotal: (json['like_total'] as num?)?.toInt() ?? 0,
+    level: (json['level'] as num?)?.toInt() ?? 0,
+  );
 }
 
 Post postFromFeedJson(Map<String, dynamic> json) {

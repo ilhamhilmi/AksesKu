@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/data/place_repository.dart';
@@ -9,6 +11,7 @@ import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
+import '../notifications/notifications_page.dart';
 
 /// Beranda: timeline postingan orang lain dari Supabase.
 class HomePage extends StatefulWidget {
@@ -35,12 +38,18 @@ class _HomePageState extends State<HomePage> {
   bool _loadingMore = false;
   bool _hasMore = true;
   String? _error;
+  int _unreadNotifications = 0;
+  StreamSubscription<void>? _notificationSub;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
     _loadFirstPage();
+    _loadUnread();
+    _notificationSub = widget.repository?.watchNotifications().listen(
+      (_) => _loadUnread(),
+    );
   }
 
   @override
@@ -49,10 +58,12 @@ class _HomePageState extends State<HomePage> {
     if (widget.refreshToken == oldWidget.refreshToken) return;
     if (_scrollController.hasClients) _scrollController.jumpTo(0);
     _loadFirstPage(showLoading: false);
+    _loadUnread();
   }
 
   @override
   void dispose() {
+    _notificationSub?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
@@ -89,6 +100,33 @@ class _HomePageState extends State<HomePage> {
         _showMessage(error.message);
       }
     }
+  }
+
+  Future<void> _loadUnread() async {
+    final repository = widget.repository;
+    if (repository == null || repository.currentUser == null) return;
+
+    try {
+      final count = await repository.fetchUnreadNotificationCount();
+      if (!mounted) return;
+      setState(() => _unreadNotifications = count);
+    } catch (_) {
+      // Badge lonceng opsional: biarkan angka terakhir kalau gagal.
+    }
+  }
+
+  Future<void> _refresh() async {
+    await _loadFirstPage(showLoading: false);
+    await _loadUnread();
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsPage(repository: widget.repository),
+      ),
+    );
+    if (mounted) await _loadUnread();
   }
 
   Future<void> _loadMore() async {
@@ -248,7 +286,8 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           children: [
             _HomeHeader(
-              onNotifications: () => _showMessage('Notifikasi segera hadir.'),
+              onNotifications: _openNotifications,
+              unreadCount: _unreadNotifications,
             ),
             Expanded(child: _buildBody()),
           ],
@@ -268,7 +307,7 @@ class _HomePageState extends State<HomePage> {
 
     if (_posts.isEmpty) {
       return RefreshIndicator(
-        onRefresh: () => _loadFirstPage(showLoading: false),
+        onRefresh: _refresh,
         color: AppColors.primary700,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -359,9 +398,10 @@ class _HomePageState extends State<HomePage> {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.onNotifications});
+  const _HomeHeader({required this.onNotifications, this.unreadCount = 0});
 
   final VoidCallback onNotifications;
+  final int unreadCount;
 
   @override
   Widget build(BuildContext context) {
@@ -383,7 +423,11 @@ class _HomeHeader extends StatelessWidget {
                 onPressed: onNotifications,
                 tooltip: 'Notifikasi',
                 color: AppColors.ink,
-                icon: const Icon(Icons.notifications_none_rounded),
+                icon: Badge(
+                  key: const ValueKey('notification-badge'),
+                  isLabelVisible: unreadCount > 0,
+                  child: const Icon(Icons.notifications_none_rounded),
+                ),
               ),
             ),
           ],

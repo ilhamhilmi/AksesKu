@@ -5,6 +5,7 @@ import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
+import '../notifications/notifications_page.dart';
 
 /// Menu hamburger dari halaman profil.
 class MenuPage extends StatelessWidget {
@@ -80,7 +81,11 @@ class MenuPage extends StatelessWidget {
             context,
             icon: Icons.notifications_outlined,
             label: 'Notifikasi',
-            onTap: () => _soon(context, 'Notifikasi'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NotificationsPage(repository: repository),
+              ),
+            ),
           ),
           _item(
             context,

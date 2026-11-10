@@ -1,0 +1,306 @@
+import 'package:flutter/material.dart';
+
+import '../../core/data/place_repository.dart';
+import '../../design_system/app_colors.dart';
+import '../../design_system/app_tokens.dart';
+import '../../widgets/level_badge.dart';
+import '../profile/user_posts_page.dart';
+
+/// Kotak masuk: like yang digabung per postingan dan upgrade badge.
+class NotificationsPage extends StatefulWidget {
+  const NotificationsPage({super.key, this.repository});
+
+  final PlaceRepository? repository;
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  final _items = <MobileNotification>[];
+
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final repository = widget.repository;
+    if (repository == null) {
+      setState(() {
+        _loading = false;
+        _error = 'Database belum dikonfigurasi.';
+      });
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final items = await repository.fetchNotifications();
+      await repository.markNotificationsRead();
+      if (!mounted) return;
+      setState(() {
+        _items
+          ..clear()
+          ..addAll(items);
+        _loading = false;
+      });
+    } on AuthRequiredException {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Sesi berakhir. Silakan masuk lagi.';
+      });
+    } on PlaceDataException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  void _openPosts() {
+    final repository = widget.repository;
+    final user = repository?.currentUser;
+    if (repository == null || user == null) return;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => UserPostsPage(
+          repository: repository,
+          userId: user.id,
+          title: user.name,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: AppBar(
+        backgroundColor: AppColors.canvas,
+        title: const Text('Notifikasi'),
+      ),
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary700),
+      );
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: AppSpacing.md),
+              FilledButton.tonal(
+                onPressed: _load,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_items.isEmpty) {
+      return const Center(child: Text('Belum ada notifikasi.'));
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.page,
+        AppSpacing.md,
+        AppSpacing.page,
+        AppSpacing.xxl,
+      ),
+      itemCount: _items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+      itemBuilder: (context, index) {
+        final item = _items[index];
+        return _NotificationCard(
+          item: item,
+          onTap: item.type == MobileNotificationType.like ? _openPosts : null,
+        );
+      },
+    );
+  }
+}
+
+class _NotificationCard extends StatelessWidget {
+  const _NotificationCard({required this.item, this.onTap});
+
+  final MobileNotification item;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isBadge = item.type == MobileNotificationType.badge;
+    final description = isBadge ? item.badgeDescription : item.likeDescription;
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Row(
+            children: [
+              if (isBadge)
+                LevelBadge(totalLikes: _badgeThreshold(item.level), size: 26)
+              else
+                _AvatarStack(item: item),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  description,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+                ),
+              ),
+              if (!isBadge && item.coverUrl.isNotEmpty) ...[
+                const SizedBox(width: AppSpacing.md),
+                _Cover(url: item.coverUrl),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AvatarStack extends StatelessWidget {
+  const _AvatarStack({required this.item});
+
+  final MobileNotification item;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = item.actorNames;
+    final avatars = item.actorAvatars;
+
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: Stack(
+        children: [
+          if (names.length > 1)
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: _avatar(
+                key: const ValueKey('notification-avatar-1'),
+                url: avatars.length > 1 ? avatars[1] : '',
+                name: names[1],
+              ),
+            ),
+          Positioned(
+            right: 0,
+            top: 0,
+            child: _avatar(
+              key: const ValueKey('notification-avatar-0'),
+              url: avatars.isNotEmpty ? avatars.first : '',
+              name: names.isEmpty ? '?' : names.first,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _avatar({
+    required Key key,
+    required String url,
+    required String name,
+  }) {
+    const size = 30.0;
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    final fallback = Center(
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: AppColors.primary800,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+
+    return Container(
+      key: key,
+      width: size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: AppColors.primary100,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.surface, width: 2),
+      ),
+      child: url.isEmpty
+          ? fallback
+          : Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => fallback,
+            ),
+    );
+  }
+}
+
+class _Cover extends StatelessWidget {
+  const _Cover({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    const fallback = ColoredBox(
+      color: AppColors.surfaceMuted,
+      child: Icon(Icons.image_outlined, color: AppColors.inkMuted, size: 22),
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.button),
+      child: SizedBox(
+        width: 56,
+        height: 56,
+        child: Image.network(
+          url,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        ),
+      ),
+    );
+  }
+}
+
+int _badgeThreshold(int level) => switch (level) {
+  1 => 25,
+  2 => 50,
+  _ => 100,
+};
