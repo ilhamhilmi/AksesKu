@@ -107,7 +107,7 @@ class _LoginPageState extends State<LoginPage> {
                 autofillHints: const [AutofillHints.email],
                 decoration: const InputDecoration(
                   labelText: 'Email',
-                  hintText: 'nama@contoh.com',
+                  hintText: 'emailkamu@email.com',
                 ),
                 validator: validateEmail,
               ),
