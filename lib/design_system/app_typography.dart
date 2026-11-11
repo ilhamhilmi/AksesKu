@@ -6,11 +6,11 @@ import 'app_colors.dart';
 ///
 /// File-nya ada di `assets/fonts/`, satu file per weight.
 abstract final class AppFonts {
-  /// Body, heading, dan wordmark: SF Pro Text (optical size untuk UI).
-  static const sans = 'SFPro';
+  /// Body, heading, dan wordmark: Montserrat.
+  static const sans = 'Montserrat';
 
   /// Wordmark/brand. Sama dengan [sans], disimpan terpisah agar mudah diganti.
-  static const display = 'SFPro';
+  static const display = 'Montserrat';
 
   /// Angka, koordinat, kode.
   static const mono = 'JetBrainsMono';

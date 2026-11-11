@@ -7,11 +7,11 @@ Token diambil dari design system web [Rangkul](https://rangkuldisabilitas.vercel
 
 | Token | Family | Dipakai untuk |
 |---|---|---|
-| `AppFonts.sans` | Lexend | body, heading, tombol (default app) |
-| `AppFonts.display` | Plus Jakarta Sans | wordmark / brand |
+| `AppFonts.sans` | Montserrat | body, heading, tombol (default app) |
+| `AppFonts.display` | Montserrat | wordmark / brand |
 | `AppFonts.mono` | JetBrains Mono | angka, koordinat, kode |
 
-File: `assets/fonts/*.ttf` (variable font, weight 100–900), didaftarkan di `pubspec.yaml`.
+File: `assets/fonts/*.ttf` (weight 400–700), didaftarkan di `pubspec.yaml`.
 
 Skala teks ada di `AppTypography.textTheme` (Material `TextTheme`):
 `displayLarge 60`, `displayMedium 48`, `displaySmall 36`, `headlineLarge 30`,
@@ -30,18 +30,18 @@ Semantik (pakai ini di layar):
 | `canvas` | `#FAF8F4` | background layar |
 | `surface` | `#FFFFFF` | card, input, sheet |
 | `surfaceMuted` | `#F4F1EA` | section/panel sekunder |
-| `surfaceInverse` | `#093E39` | panel gelap |
+| `surfaceInverse` | `#062453` | panel gelap |
 | `ink` | `#1C1917` | teks utama |
 | `inkMuted` | `#57534E` | teks sekunder |
 | `inkInverse` | `#FAF8F4` | teks di atas gelap |
 | `line` | `#E5DFD3` | border |
 | `lineStrong` | `#78716C` | border tegas |
-| `focus` | `#0B5F56` | outline fokus |
-| `primary600` | `#0F7B6F` | tombol/link utama |
-| `primary700` | `#0B5F56` | hover/tekan |
+| `focus` | `#093786` | outline fokus |
+| `primary600` | `#0B439F` | tombol/link utama |
+| `primary700` | `#093786` | hover/tekan |
 | `secondary400` | `#F5B942` | aksen amber |
 
-Skala lengkap: `primary50–950` (teal), `secondary50–950` (amber),
+Skala lengkap: `primary50–950` (biru), `secondary50–950` (amber),
 `sand100/400/900`, `success`, `warning`, `danger`, `info`, plus `violet50/700`
 dan `pink50/700` untuk identitas kategori tempat.
 

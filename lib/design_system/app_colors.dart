@@ -5,16 +5,16 @@ import 'package:flutter/painting.dart';
 /// Skala 50-950 sengaja dinamai sama seperti design token web (Tailwind),
 /// jadi kalau nanti nyontek warna dari web tinggal pakai nomor yang sama.
 abstract final class AppColors {
-  // Primary — teal. Dipakai untuk tombol, tautan, dan penanda aktif.
-  static const primary50 = Color(0xFFF0FAF8);
-  static const primary100 = Color(0xFFDCF3EF);
-  static const primary200 = Color(0xFFB9E7DF);
-  static const primary300 = Color(0xFF86D3C7);
-  static const primary600 = Color(0xFF0F7B6F);
-  static const primary700 = Color(0xFF0B5F56);
-  static const primary800 = Color(0xFF0A4C45);
-  static const primary900 = Color(0xFF093E39);
-  static const primary950 = Color(0xFF04211F);
+  // Primary — biru. Dipakai untuk tombol, tautan, dan penanda aktif.
+  static const primary50 = Color(0xFFEEF4FE);
+  static const primary100 = Color(0xFFDCE8FC);
+  static const primary200 = Color(0xFFBCD2F8);
+  static const primary300 = Color(0xFF8DB1F2);
+  static const primary600 = Color(0xFF0B439F);
+  static const primary700 = Color(0xFF093786);
+  static const primary800 = Color(0xFF082C6B);
+  static const primary900 = Color(0xFF062453);
+  static const primary950 = Color(0xFF03142F);
 
   // Secondary — amber. Aksen, badge, ikon pendukung.
   static const secondary50 = Color(0xFFFFF8EB);
@@ -60,7 +60,7 @@ abstract final class AppColors {
   static const canvas = Color(0xFFFAF8F4);
   static const surface = Color(0xFFFFFFFF);
   static const surfaceMuted = Color(0xFFF4F1EA);
-  static const surfaceInverse = Color(0xFF093E39);
+  static const surfaceInverse = Color(0xFF062453);
 
   static const ink = Color(0xFF1C1917);
   static const inkMuted = Color(0xFF57534E);
@@ -68,7 +68,7 @@ abstract final class AppColors {
 
   static const line = Color(0xFFE5DFD3);
   static const lineStrong = Color(0xFF78716C);
-  static const focus = Color(0xFF0B5F56);
+  static const focus = Color(0xFF093786);
   static const overlay = Color(0x8C1C1917);
   static const white = Color(0xFFFFFFFF);
 

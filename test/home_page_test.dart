@@ -98,6 +98,18 @@ void main() {
     expect(find.text('Laporkan'), findsOneWidget);
   });
 
+  testWidgets('tema global memakai primary dan font baru', (tester) async {
+    await pumpHome(tester);
+
+    final theme = Theme.of(tester.element(find.byType(PostCard).first));
+    expect(theme.colorScheme.primary, const Color(0xFF0B439F));
+    expect(theme.textTheme.bodyMedium?.fontFamily, 'Montserrat');
+    expect(
+      tester.widget<Text>(find.text('Rangkul')).style?.fontFamily,
+      'Montserrat',
+    );
+  });
+
   testWidgets('lonceng membuka halaman notifikasi', (tester) async {
     await pumpHome(tester);
 

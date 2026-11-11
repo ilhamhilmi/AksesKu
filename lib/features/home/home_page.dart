@@ -350,7 +350,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     return RefreshIndicator(
-      onRefresh: () => _loadFirstPage(showLoading: false),
+      onRefresh: _refresh,
       color: AppColors.primary700,
       child: ListView.separated(
         controller: _scrollController,
