@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
-import '../../design_system/app_typography.dart';
 
 /// Kerangka halaman Masuk dan Daftar.
 ///
@@ -90,7 +90,12 @@ class _Branding extends StatelessWidget {
 
     return Column(
       children: [
-        Text('Rangkul', style: AppTypography.brand.copyWith(fontSize: 36)),
+        Image.asset(
+          'assets/icons/aksesku-icon.png',
+          key: const ValueKey('brand-wordmark'),
+          height: 64,
+          semanticLabel: 'AksesKu',
+        ),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Berbagi info aksesibilitas tempat publik.',

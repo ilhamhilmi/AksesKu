@@ -196,7 +196,7 @@ class SupabasePlaceRepository implements PlaceRepository {
     final username = (metadata['username'] as String?)?.trim();
     final avatarUrl = (metadata['avatar_url'] as String?)?.trim();
 
-    final fallbackName = emailName.isEmpty ? 'Pengguna Rangkul' : emailName;
+    final fallbackName = emailName.isEmpty ? 'Pengguna AksesKu' : emailName;
 
     return AuthUser(
       id: user.id,

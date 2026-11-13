@@ -16,7 +16,7 @@ Future<void> ensureProfile(SupabaseClient client) async {
       'id': user.id,
       'email': email,
       'name': name == null || name.isEmpty
-          ? (fallbackName.isEmpty ? 'Pengguna Rangkul' : fallbackName)
+          ? (fallbackName.isEmpty ? 'Pengguna AksesKu' : fallbackName)
           : name,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });

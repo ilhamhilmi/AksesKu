@@ -16,6 +16,9 @@ abstract final class AppColors {
   static const primary900 = Color(0xFF062453);
   static const primary950 = Color(0xFF03142F);
 
+  /// Aksen wordmark "Ku" di header.
+  static const brandAccent = Color(0xFFF8B24A);
+
   // Secondary — amber. Aksen, badge, ikon pendukung.
   static const secondary50 = Color(0xFFFFF8EB);
   static const secondary100 = Color(0xFFFEEDC7);

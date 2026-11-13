@@ -234,7 +234,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 contentPadding: EdgeInsets.zero,
                 title: Text(
                   'Saya menyetujui Kebijakan Privasi dan Ketentuan Layanan '
-                  'Rangkul.',
+                  'AksesKu.',
                   style: theme.textTheme.bodySmall,
                 ),
               ),

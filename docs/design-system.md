@@ -19,7 +19,7 @@ Skala teks ada di `AppTypography.textTheme` (Material `TextTheme`):
 `titleSmall 14`, `bodyLarge 18`, `bodyMedium 16`, `bodySmall 14`,
 `labelLarge 16`, `labelMedium 14`, `labelSmall 12`.
 
-Style tambahan: `AppTypography.brand`, `AppTypography.eyebrow`, `AppTypography.mono`.
+Style tambahan: `AppTypography.eyebrow`, `AppTypography.mono`.
 
 ## Warna
 

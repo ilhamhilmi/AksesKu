@@ -187,13 +187,13 @@ class MenuPage extends StatelessWidget {
   void _about(BuildContext context) {
     showAboutDialog(
       context: context,
-      applicationName: 'Rangkul',
+      applicationName: 'AksesKu',
       applicationVersion: '1.0.0',
       applicationLegalese: 'Platform berbagi informasi aksesibilitas.',
       children: const [
         SizedBox(height: AppSpacing.md),
         Text(
-          'Rangkul membantu pengguna menemukan tempat yang ramah disabilitas.',
+          'AksesKu membantu pengguna menemukan tempat yang ramah disabilitas.',
         ),
       ],
     );
@@ -204,7 +204,7 @@ class MenuPage extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Keluar dari akun?'),
-        content: const Text('Kamu perlu masuk lagi untuk memakai Rangkul.'),
+        content: const Text('Kamu perlu masuk lagi untuk memakai AksesKu.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

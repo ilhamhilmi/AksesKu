@@ -32,7 +32,7 @@ class RangkulApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Rangkul',
+      title: 'AksesKu',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: AuthGate(placeRepository: placeRepository, client: client),

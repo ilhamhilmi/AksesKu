@@ -27,7 +27,7 @@ void main() {
     await pumpPage(tester, const LoginPage());
 
     expect(find.text('Bahasa Indonesia'), findsOneWidget);
-    expect(find.text('Rangkul'), findsOneWidget);
+    expect(find.byKey(const ValueKey('brand-wordmark')), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Kata sandi'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);

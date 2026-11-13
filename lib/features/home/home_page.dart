@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
-import '../../design_system/app_typography.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
@@ -416,7 +415,27 @@ class _HomeHeader extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            Text('Rangkul', style: AppTypography.brand),
+            Text.rich(
+              const TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Akses',
+                    style: TextStyle(color: AppColors.primary600),
+                  ),
+                  TextSpan(
+                    text: 'Ku',
+                    style: TextStyle(color: AppColors.brandAccent),
+                  ),
+                ],
+              ),
+              key: const ValueKey('brand-wordmark'),
+              style: const TextStyle(
+                fontFamily: 'Fredoka',
+                fontSize: 24,
+                fontVariations: [FontVariation('wght', 600)],
+              ),
+              semanticsLabel: 'AksesKu',
+            ),
             Positioned(
               right: 0,
               child: IconButton(

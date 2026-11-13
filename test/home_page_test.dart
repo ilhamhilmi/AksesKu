@@ -35,7 +35,7 @@ void main() {
   testWidgets('menampilkan header dan kartu timeline', (tester) async {
     await pumpHome(tester);
 
-    expect(find.text('Rangkul'), findsOneWidget);
+    expect(find.byKey(const ValueKey('brand-wordmark')), findsOneWidget);
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
     expect(tester.getCenter(find.byTooltip('Notifikasi')).dx, greaterThan(300));
     expect(find.byType(PostCard), findsWidgets);
@@ -104,10 +104,6 @@ void main() {
     final theme = Theme.of(tester.element(find.byType(PostCard).first));
     expect(theme.colorScheme.primary, const Color(0xFF0B439F));
     expect(theme.textTheme.bodyMedium?.fontFamily, 'Montserrat');
-    expect(
-      tester.widget<Text>(find.text('Rangkul')).style?.fontFamily,
-      'Montserrat',
-    );
   });
 
   testWidgets('lonceng membuka halaman notifikasi', (tester) async {

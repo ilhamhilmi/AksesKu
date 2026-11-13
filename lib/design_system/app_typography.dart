@@ -6,11 +6,8 @@ import 'app_colors.dart';
 ///
 /// File-nya ada di `assets/fonts/`, satu file per weight.
 abstract final class AppFonts {
-  /// Body, heading, dan wordmark: Montserrat.
+  /// Body dan heading: Montserrat.
   static const sans = 'Montserrat';
-
-  /// Wordmark/brand. Sama dengan [sans], disimpan terpisah agar mudah diganti.
-  static const display = 'Montserrat';
 
   /// Angka, koordinat, kode.
   static const mono = 'JetBrainsMono';
@@ -131,16 +128,6 @@ abstract final class AppTypography {
       letterSpacing: 1.7,
       color: AppColors.inkMuted,
     ),
-  );
-
-  /// Wordmark "Rangkul" dan judul besar bergaya brand.
-  static const brand = TextStyle(
-    fontFamily: AppFonts.display,
-    fontSize: 20,
-    height: 1.2,
-    fontWeight: FontWeight.w700,
-    letterSpacing: -0.5,
-    color: AppColors.ink,
   );
 
   /// Label kecil huruf kapital di atas judul section, mis. "INFORMASI & NAVIGASI".
