@@ -17,6 +17,7 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/place_category.dart';
 import '../../models/route.dart';
+import 'route_notice_dialog.dart';
 
 /// Warna garis rute, sama dengan web Rangkul.
 const _routeBlue = Color(0xFF2563EB);
@@ -125,7 +126,16 @@ class _NavigationPageState extends State<NavigationPage>
   void initState() {
     super.initState();
     _headingSub = _headingService.headings.listen(_onHeading, onError: (_) {});
-    _startLocation();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      await showDialog<void>(
+        context: context,
+        useRootNavigator: false,
+        barrierDismissible: false,
+        builder: (_) => const RouteNoticeDialog(),
+      );
+      if (mounted) await _startLocation();
+    });
   }
 
   @override

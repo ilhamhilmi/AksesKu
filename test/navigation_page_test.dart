@@ -125,11 +125,36 @@ Future<void> pumpNavigation(
 /// Beri waktu aliran lokasi dan request rute selesai.
 Future<void> settleNavigation(WidgetTester tester) async {
   await tester.pump();
+  await tester.pump(); // Dialog dijadwalkan setelah frame pertama halaman.
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
   await tester.pump(const Duration(milliseconds: 300));
 }
 
 void main() {
+  testWidgets('pemberitahuan rute ditutup otomatis setelah lima detik', (
+    tester,
+  ) async {
+    await pumpNavigation(
+      tester,
+      locationService: _FakeLocationService(error: 'Lokasi tidak tersedia'),
+      osrmClient: _FakeOsrmClient(null),
+    );
+    await tester.pump();
+    expect(find.text('Menutup dalam 5 detik'), findsOneWidget);
+    expect(
+      find.textContaining('Harap tetap berhati-hati di jalan.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('Menutup dalam 1 detik'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Navigasi'), findsOneWidget);
+  });
+
   testWidgets('panel ringkas menampilkan ringkasan sampai switch suara', (
     tester,
   ) async {
@@ -366,7 +391,13 @@ void main() {
     );
 
     await tester.tap(find.text('Buka'));
-    await settleNavigation(tester);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
     expect(find.text('Navigasi'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Kembali'));
