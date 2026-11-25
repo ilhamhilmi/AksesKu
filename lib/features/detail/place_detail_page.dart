@@ -10,6 +10,7 @@ import '../../widgets/facility_badge.dart';
 import '../../widgets/poster_row.dart';
 import '../../widgets/report_sheet.dart';
 import '../navigation/open_navigation.dart';
+import '../profile/profile_page.dart';
 
 /// Detail tempat yang dibuka dari tombol "Lihat Detail" di kartu timeline.
 ///
@@ -182,6 +183,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           _PhotoCarousel(post: post, photos: _photos),
           const SizedBox(height: AppSpacing.lg),
           PosterRow(
+            avatarUrl: post.posterAvatarUrl,
+            onTap: profileLink(context, widget.repository, post.posterId),
             name: post.posterName,
             subtitle: 'Diposting ${_formatDate(post.postedAt)}',
             posterLikeTotal: post.posterLikeTotal,

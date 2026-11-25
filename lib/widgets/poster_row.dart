@@ -11,70 +11,87 @@ class PosterRow extends StatelessWidget {
     required this.name,
     this.subtitle,
     this.posterLikeTotal,
+    this.avatarUrl,
+    this.onTap,
   });
 
   final String name;
   final String? subtitle;
   final int? posterLikeTotal;
+  final String? avatarUrl;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Semantics(
+      container: true,
+      button: onTap != null,
+      onTap: onTap,
       label: subtitle == null
           ? 'Diposting oleh $name'
           : 'Diposting oleh $name, $subtitle',
       child: ExcludeSemantics(
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 20,
-              backgroundColor: AppColors.primary100,
-              child: Text(
-                _initials(name),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: AppColors.primary800,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: AppColors.primary100,
+                foregroundImage: avatarUrl?.isNotEmpty == true
+                    ? NetworkImage(avatarUrl!)
+                    : null,
+                child: Text(
+                  _initials(name),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: AppColors.primary800,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        if ((posterLikeTotal ?? 0) >= 25) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          LevelBadge(
+                            totalLikes: posterLikeTotal ?? 0,
+                            size: 16,
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.inkMuted,
+                          fontSize: 13,
                         ),
                       ),
-                      if ((posterLikeTotal ?? 0) >= 25) ...[
-                        const SizedBox(width: AppSpacing.xs),
-                        LevelBadge(totalLikes: posterLikeTotal ?? 0, size: 16),
-                      ],
                     ],
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.inkMuted,
-                        fontSize: 13,
-                      ),
-                    ),
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

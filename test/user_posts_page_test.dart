@@ -22,6 +22,28 @@ Post _post(String id, String name, String posterId) => Post(
 );
 
 void main() {
+  testWidgets('tekan pemosting membuka profil pemilik postingan', (
+    tester,
+  ) async {
+    final repository = FakePlaceRepository(
+      posts: [_post('b', 'Stasiun', 'user-2')],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UserPostsPage(
+          repository: repository,
+          userId: 'user-2',
+          title: 'Postingan',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dinda Prameswari'));
+    await tester.pumpAndSettle();
+    expect(find.text('@rani'), findsOneWidget);
+    expect(find.text('Edit profil'), findsNothing);
+  });
+
   testWidgets('menampilkan semua postingan milik pengguna itu saja', (
     tester,
   ) async {

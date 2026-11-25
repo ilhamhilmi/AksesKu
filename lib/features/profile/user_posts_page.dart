@@ -8,6 +8,7 @@ import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
+import 'profile_page.dart';
 
 /// Feed vertikal berisi semua postingan satu pengguna.
 class UserPostsPage extends StatefulWidget {
@@ -199,6 +200,7 @@ class _UserPostsPageState extends State<UserPostsPage> {
       itemBuilder: (context, index) {
         final post = _posts[index];
         return PostCard(
+          onProfile: profileLink(context, widget.repository, post.posterId),
           post: post,
           isLiked: _likedIds.contains(post.id),
           onLike: () => _toggleLike(post),

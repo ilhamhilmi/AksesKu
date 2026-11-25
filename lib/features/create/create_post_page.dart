@@ -9,6 +9,7 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/facility.dart';
 import '../../models/place_category.dart';
+import '../../widgets/photo_source_sheet.dart';
 
 /// Form detail postingan setelah foto diambil atau dipilih dari galeri.
 ///
@@ -106,26 +107,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
   Future<void> _addPhoto() async {
     if (_photos.length >= _maxPhotos) return;
 
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Ambil foto'),
-              onTap: () => Navigator.of(context).pop(ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Pilih dari galeri'),
-              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
+    final source = await choosePhotoSource(context);
     if (source == null || !mounted) return;
 
     try {

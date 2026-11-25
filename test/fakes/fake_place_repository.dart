@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:hci_flutter/core/data/place_repository.dart';
 import 'package:hci_flutter/models/facility.dart';
 import 'package:hci_flutter/models/place_category.dart';
@@ -41,7 +43,12 @@ class FakePlaceRepository implements PlaceRepository {
   int unreadNotifications;
   final Stream<void>? notificationChanges;
   final Set<String> likedIds;
-  final AuthUser authUser;
+  AuthUser authUser;
+  final otherUser = const AuthUser(
+    id: 'user-2',
+    name: 'Rani Putri',
+    username: 'rani',
+  );
 
   bool signedIn = true;
 
@@ -78,18 +85,51 @@ class FakePlaceRepository implements PlaceRepository {
 
   @override
   Future<UserProfileData> fetchUserProfile(String userId) async {
+    final user = userId == authUser.id ? authUser : otherUser;
+    final userPosts = posts.where(
+      (post) => (post.posterId ?? authUser.id) == userId,
+    );
     return UserProfileData(
-      name: authUser.name,
-      avatarUrl: authUser.avatarUrl,
-      totalLikes: posts.fold(0, (total, post) => total + post.likeCount),
+      name: user.name,
+      username: user.username,
+      avatarUrl: user.avatarUrl,
+      totalLikes: userPosts.fold(0, (total, post) => total + post.likeCount),
       posts: [
-        for (final post in posts)
+        for (final post in userPosts)
           UserPostThumb(
             id: post.id,
             coverUrl: post.coverImageUrl,
             likeCount: post.likeCount,
           ),
       ],
+    );
+  }
+
+  @override
+  Future<List<AuthUser>> searchProfiles(String query) async {
+    final term = query.toLowerCase().replaceFirst(RegExp(r'^@'), '');
+    return [
+      for (final user in [authUser, otherUser])
+        if (user.username.toLowerCase().contains(term) ||
+            user.name.toLowerCase().contains(term))
+          user,
+    ];
+  }
+
+  @override
+  Future<void> updateMyProfile({
+    required String name,
+    required String username,
+    Uint8List? avatar,
+  }) async {
+    if (username.toLowerCase() == otherUser.username) {
+      throw const PlaceDataException('Username sudah dipakai.');
+    }
+    authUser = AuthUser(
+      id: authUser.id,
+      name: name,
+      username: username,
+      avatarUrl: authUser.avatarUrl,
     );
   }
 

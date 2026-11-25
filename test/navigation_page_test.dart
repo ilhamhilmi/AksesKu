@@ -394,7 +394,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.text('Tutup'));
+    await tester.tap(find.text('Mengerti'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     await tester.pump(const Duration(seconds: 5));

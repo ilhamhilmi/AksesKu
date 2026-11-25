@@ -1,5 +1,12 @@
 # Konfigurasi lokal
 
+Untuk fitur profil publik, terapkan migrasi
+`supabase/migrations/20261125000000_public_profiles.sql` di project Supabase
+tujuan sebelum menjalankan aplikasi baru. Migrasi mengisi username akun lama,
+membuat direktori pencarian, serta bucket avatar publik dengan akses unggah
+dan hapus terbatas ke folder pengguna sendiri. Username lama yang tidak valid
+atau duplikat mendapat handle `user_…` yang bisa diganti lewat Edit profil.
+
 Salin `dev.example.json` menjadi `dev.json`, lalu isi:
 
 - `SUPABASE_URL` — Project URL dari Supabase Dashboard → Project Settings → API.

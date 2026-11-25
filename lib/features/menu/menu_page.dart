@@ -36,6 +36,9 @@ class MenuPage extends StatelessWidget {
                 CircleAvatar(
                   radius: 26,
                   backgroundColor: AppColors.primary100,
+                  foregroundImage: user.avatarUrl?.isNotEmpty == true
+                      ? NetworkImage(user.avatarUrl!)
+                      : null,
                   child: Text(
                     user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
                     style: theme.textTheme.titleMedium?.copyWith(

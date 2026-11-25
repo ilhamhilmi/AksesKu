@@ -5,13 +5,38 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
 import '../menu/menu_page.dart';
+import 'edit_profile_page.dart';
 import 'user_posts_page.dart';
+
+VoidCallback? profileLink(
+  BuildContext context,
+  PlaceRepository? repository,
+  String? userId,
+) {
+  if (repository == null || userId == null) return null;
+  return () => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Profil')),
+        body: ProfilePage(repository: repository, userId: userId),
+      ),
+    ),
+  );
+}
 
 /// Profil pengguna: identitas, statistik, dan grid postingan.
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, this.repository, this.refreshToken = 0});
+  const ProfilePage({
+    super.key,
+    this.repository,
+    this.userId,
+    this.onEdited,
+    this.refreshToken = 0,
+  });
 
   final PlaceRepository? repository;
+  final String? userId;
+  final VoidCallback? onEdited;
 
   /// Berubah saat ada postingan baru; memicu muat ulang profil.
   final int refreshToken;
@@ -46,10 +71,13 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     try {
-      final profile = await repository.fetchUserProfile(user.id);
+      final profile = await repository.fetchUserProfile(
+        widget.userId ?? user.id,
+      );
       if (!mounted) return;
       setState(() {
         _profile = profile;
+        _error = null;
         _loading = false;
       });
     } on PlaceDataException catch (error) {
@@ -61,10 +89,21 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  void _notReady(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  Future<void> _edit(AuthUser profile) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            EditProfilePage(repository: widget.repository!, profile: profile),
+      ),
+    );
+    if (mounted && saved == true) {
+      if (widget.onEdited != null) {
+        widget.onEdited!();
+      } else {
+        await _load();
+      }
+    }
   }
 
   Future<void> _openPosts() async {
@@ -77,8 +116,8 @@ class _ProfilePageState extends State<ProfilePage> {
       MaterialPageRoute<void>(
         builder: (_) => UserPostsPage(
           repository: repository,
-          userId: user.id,
-          title: name.isEmpty ? user.name : name,
+          userId: widget.userId ?? user.id,
+          title: name.isEmpty ? 'Postingan' : name,
         ),
       ),
     );
@@ -97,9 +136,10 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final profileName = (_profile?.name ?? '').trim();
-    final displayName = profileName.isEmpty ? user.name : profileName;
-    final avatarUrl = _profile?.avatarUrl ?? user.avatarUrl;
+    final own = widget.userId == null || widget.userId == user.id;
+    final displayName = _profile?.name ?? (own ? user.name : '');
+    final username = _profile?.username ?? (own ? user.username : '');
+    final avatarUrl = _profile?.avatarUrl ?? (own ? user.avatarUrl : null);
     final posts = _profile?.posts ?? const <UserPostThumb>[];
 
     return ColoredBox(
@@ -121,7 +161,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     children: [
                       Flexible(
                         child: Text(
-                          '@${user.username}',
+                          username.isEmpty ? 'Profil' : '@$username',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge,
@@ -131,18 +171,19 @@ class _ProfilePageState extends State<ProfilePage> {
                     ],
                   ),
                 ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (context) => MenuPage(
-                        repository: widget.repository,
-                        totalLikes: _profile?.totalLikes,
+                if (own)
+                  IconButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => MenuPage(
+                          repository: widget.repository,
+                          totalLikes: _profile?.totalLikes,
+                        ),
                       ),
                     ),
+                    tooltip: 'Menu',
+                    icon: const Icon(Icons.menu_rounded),
                   ),
-                  tooltip: 'Menu',
-                  icon: const Icon(Icons.menu_rounded),
-                ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
@@ -189,13 +230,23 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: AppSpacing.md),
             Text(displayName, style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => _notReady('Edit profil segera hadir.'),
-                child: const Text('Edit profil'),
+            if (own)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: _profile == null
+                      ? null
+                      : () => _edit(
+                          AuthUser(
+                            id: user.id,
+                            name: displayName,
+                            username: username,
+                            avatarUrl: avatarUrl,
+                          ),
+                        ),
+                  child: const Text('Edit profil'),
+                ),
               ),
-            ),
             const SizedBox(height: AppSpacing.xl),
             const Divider(height: 1, color: AppColors.line),
             const SizedBox(height: AppSpacing.md),

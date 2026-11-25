@@ -10,6 +10,7 @@ import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
+import '../profile/profile_page.dart';
 import '../notifications/notifications_page.dart';
 
 /// Beranda: timeline postingan orang lain dari Supabase.
@@ -375,6 +376,7 @@ class _HomePageState extends State<HomePage> {
 
           final post = _posts[index];
           return PostCard(
+            onProfile: profileLink(context, widget.repository, post.posterId),
             post: post,
             isLiked: _likedIds.contains(post.id),
             onLike: () => _toggleLike(post),

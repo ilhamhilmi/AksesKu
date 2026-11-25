@@ -23,9 +23,8 @@ void main() {
     );
     addTearDown(client.dispose);
     const previewId = String.fromEnvironment('BADGE_PREVIEW_USER_ID');
-    final totals = await SupabasePlaceRepository(
-      client,
-    ).fetchLikeTotals(['preview-user', 'other-user']);
+    final totals = await SupabasePlaceRepository(client)
+        .fetchLikeTotals(['preview-user', 'other-user']);
 
     expect(totals['preview-user'], previewId == 'preview-user' ? 100 : 1);
     expect(totals['other-user'], 12);
@@ -38,6 +37,7 @@ void main() {
       'description': 'Cerita tempat.',
       'category': 'UNKNOWN',
       'poster_name': 'Dinda',
+      'poster_avatar_url': 'https://example.com/profile.png',
       'cover_url': null,
       'like_count': 12,
       'facilities': ['ramp', 'wide-entrance'],
@@ -46,6 +46,10 @@ void main() {
 
     expect(post.placeName, 'Taman');
     expect(post.posterName, 'Dinda');
+    expect(
+      post.withLikeCount(3).withPosterLikeTotal(25).posterAvatarUrl,
+      'https://example.com/profile.png',
+    );
     expect(post.category, PlaceCategory.lainnya);
     expect(post.facilities, [Facility.ramp]);
     expect(post.likeCount, 12);

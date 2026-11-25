@@ -19,6 +19,7 @@ class PostCard extends StatelessWidget {
     required this.onDetail,
     required this.onNavigate,
     required this.onMenu,
+    this.onProfile,
   });
 
   final Post post;
@@ -27,6 +28,7 @@ class PostCard extends StatelessWidget {
   final VoidCallback onDetail;
   final VoidCallback onNavigate;
   final VoidCallback onMenu;
+  final VoidCallback? onProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +58,8 @@ class PostCard extends StatelessWidget {
                 Expanded(
                   child: PosterRow(
                     name: post.posterName,
+                    avatarUrl: post.posterAvatarUrl,
+                    onTap: onProfile,
                     posterLikeTotal: post.posterLikeTotal,
                   ),
                 ),

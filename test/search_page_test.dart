@@ -33,6 +33,64 @@ Future<void> typeQuery(WidgetTester tester, String query) async {
 }
 
 void main() {
+  testWidgets('pilihan pencarian dan filter muncul hanya saat ada teks', (
+    tester,
+  ) async {
+    await pumpSearchPage(tester);
+    final toggle = find.byType(SegmentedButton<bool>);
+    final filters = ['Kategori', 'Fasilitas', 'Urutkan'].map(find.byTooltip);
+    for (final control in [toggle, ...filters]) {
+      expect(control, findsNothing);
+    }
+
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    for (final control in [toggle, ...filters]) {
+      expect(control, findsNothing);
+    }
+    await typeQuery(tester, ' ');
+    for (final control in [toggle, ...filters]) {
+      expect(control, findsNothing);
+    }
+
+    await tester.enterText(find.byType(TextField), 'r');
+    await tester.pump();
+    for (final control in [toggle, ...filters]) {
+      expect(control, findsOneWidget);
+    }
+    await tester.tap(find.text('Pengguna'));
+    await typeQuery(tester, '');
+    for (final control in [toggle, ...filters]) {
+      expect(control, findsNothing);
+    }
+  });
+
+  testWidgets('mode pengguna menyembunyikan filter dan membuka profil publik', (
+    tester,
+  ) async {
+    await pumpSearchPage(tester);
+    expect(find.byTooltip('Urutkan'), findsNothing);
+    await typeQuery(tester, '@rani');
+    await tester.tap(find.text('Pengguna'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Kategori'), findsNothing);
+    expect(find.byTooltip('Fasilitas'), findsNothing);
+    expect(find.byTooltip('Urutkan'), findsNothing);
+    await tester.tap(find.widgetWithText(ListTile, '@rani'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rani Putri'), findsOneWidget);
+    expect(find.text('Edit profil'), findsNothing);
+    expect(find.byTooltip('Menu'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await typeQuery(tester, 'Putri');
+    expect(find.text('@rani'), findsOneWidget);
+    await tester.tap(find.text('Tempat'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Urutkan'), findsOneWidget);
+    expect(find.text('@rani'), findsNothing);
+  });
+
   testWidgets(
     'menampilkan search bar, kategori tempat, dan kategori fasilitas',
     (tester) async {
@@ -42,7 +100,7 @@ void main() {
       expect(find.byIcon(Icons.search_rounded), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
 
-      expect(find.text('Kategori'), findsOneWidget);
+      expect(find.text('Jelajahi kategori'), findsOneWidget);
       for (final category in PlaceCategory.values) {
         expect(find.text(category.label), findsOneWidget);
       }
@@ -97,18 +155,18 @@ void main() {
     expect(find.text('Taman Suropati'), findsOneWidget);
   });
 
-  testWidgets('menekan kategori menampilkan hasil dan chip filter aktif', (
+  testWidgets('menekan kategori menampilkan hasil tanpa dropdown', (
     tester,
   ) async {
-    await pumpSearchPage(tester);
+    final repository = await pumpSearchPage(tester);
 
     await tester.tap(find.text('Wisata'));
     await tester.pumpAndSettle();
 
     expect(find.byType(PostCard), findsOneWidget);
     expect(find.text('Taman Suropati'), findsOneWidget);
-    // Chip kategori menampilkan nilai terpilih bersama badge di kartu.
-    expect(find.text('Wisata'), findsWidgets);
+    expect(repository.lastCategories, {PlaceCategory.wisata});
+    expect(find.byTooltip('Kategori'), findsNothing);
   });
 
   testWidgets('menekan kategori fasilitas menampilkan hasil', (tester) async {
@@ -119,11 +177,13 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Ramp landai'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ramp landai'));
     await tester.pumpAndSettle();
 
     expect(find.byType(PostCard), findsOneWidget);
-    expect(find.text('Ramp landai'), findsWidgets);
+    expect(find.text('Ramp landai'), findsOneWidget);
   });
 
   testWidgets('memilih urutan mengirim sort ke repository', (tester) async {
@@ -145,6 +205,7 @@ void main() {
 
     await tester.tap(find.text('Wisata'));
     await tester.pumpAndSettle();
+    await typeQuery(tester, 'taman');
 
     await tester.tap(find.byTooltip('Kategori'));
     await tester.pumpAndSettle();
@@ -168,8 +229,11 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Ramp landai'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ramp landai'));
     await tester.pumpAndSettle();
+    await typeQuery(tester, 'taman');
 
     await tester.tap(find.byTooltip('Fasilitas'));
     await tester.pumpAndSettle();
@@ -187,6 +251,7 @@ void main() {
 
     await tester.tap(find.text('Wisata'));
     await tester.pumpAndSettle();
+    await typeQuery(tester, 'taman');
 
     await tester.tap(find.byTooltip('Kategori'));
     await tester.pumpAndSettle();
@@ -196,6 +261,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.lastCategories, isEmpty);
-    expect(find.text('Jelajahi'), findsOneWidget);
+    expect(find.byType(PostCard), findsOneWidget);
   });
 }

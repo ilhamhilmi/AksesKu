@@ -57,6 +57,7 @@ class UserPostThumb {
 class UserProfileData {
   const UserProfileData({
     required this.name,
+    this.username = '',
     this.avatarUrl,
     this.posts = const [],
     this.totalLikes = 0,
@@ -65,6 +66,7 @@ class UserProfileData {
   final String name;
   final String? avatarUrl;
   final List<UserPostThumb> posts;
+  final String username;
 
   /// Akumulasi like seluruh postingan, dari RPC (tidak dibatasi 100 thumb).
   final int totalLikes;
@@ -134,6 +136,13 @@ abstract interface class PlaceRepository {
 
   Future<UserProfileData> fetchUserProfile(String userId);
 
+  Future<List<AuthUser>> searchProfiles(String query);
+  Future<void> updateMyProfile({
+    required String name,
+    required String username,
+    Uint8List? avatar,
+  });
+
   Future<LikeResult> toggleLike(String placeId);
 
   Future<Set<String>> fetchLikedPlaceIds(Iterable<String> placeIds);
@@ -180,14 +189,16 @@ class PlaceDataException implements Exception {
 }
 
 class SupabasePlaceRepository implements PlaceRepository {
-  const SupabasePlaceRepository(this._client);
+  SupabasePlaceRepository(this._client);
 
   final SupabaseClient _client;
+  AuthUser? _ownProfile;
 
   @override
   AuthUser? get currentUser {
     final user = _client.auth.currentUser;
     if (user == null) return null;
+    if (_ownProfile?.id == user.id) return _ownProfile;
 
     final metadata = user.userMetadata ?? const {};
     final email = user.email ?? '';
@@ -210,10 +221,18 @@ class SupabasePlaceRepository implements PlaceRepository {
   Future<UserProfileData> fetchUserProfile(String userId) async {
     try {
       final profile = await _client
-          .from('profiles')
-          .select('name, avatar_url')
+          .from('profile_directory')
+          .select('name, username, avatar_url')
           .eq('id', userId)
-          .maybeSingle();
+          .single();
+      if (_client.auth.currentUser?.id == userId) {
+        _ownProfile = AuthUser(
+          id: userId,
+          name: profile['name'] as String,
+          username: profile['username'] as String,
+          avatarUrl: profile['avatar_url'] as String?,
+        );
+      }
       // shortcut: maksimal 100 postingan per profil; ganti ke count + paging
       // kalau jumlah postingan pengguna sudah besar.
       final rows = await _client
@@ -225,8 +244,9 @@ class SupabasePlaceRepository implements PlaceRepository {
       final totals = await fetchLikeTotals([userId]);
 
       return UserProfileData(
-        name: profile?['name'] as String? ?? '',
-        avatarUrl: profile?['avatar_url'] as String?,
+        name: profile['name'] as String,
+        username: profile['username'] as String,
+        avatarUrl: profile['avatar_url'] as String?,
         totalLikes: totals[userId] ?? 0,
         posts: [
           for (final row in rows)
@@ -241,6 +261,99 @@ class SupabasePlaceRepository implements PlaceRepository {
       throw const PlaceDataException('Gagal memuat profil. Coba lagi.');
     } catch (_) {
       throw const PlaceDataException('Gagal memuat profil. Periksa koneksi.');
+    }
+  }
+
+  @override
+  Future<List<AuthUser>> searchProfiles(String query) async {
+    final term = query.trim().replaceFirst(RegExp(r'^@'), '').trim();
+    if (term.isEmpty) return [];
+    try {
+      final rows = await _client.rpc(
+        'search_profiles',
+        params: {'p_query': term},
+      );
+      return [
+        for (final row in rows as List)
+          AuthUser(
+            id: row['id'] as String,
+            name: row['name'] as String,
+            username: row['username'] as String,
+            avatarUrl: row['avatar_url'] as String?,
+          ),
+      ];
+    } catch (_) {
+      throw const PlaceDataException('Gagal mencari pengguna. Coba lagi.');
+    }
+  }
+
+  @override
+  Future<void> updateMyProfile({
+    required String name,
+    required String username,
+    Uint8List? avatar,
+  }) async {
+    final id = _client.auth.currentUser?.id;
+    if (id == null) throw const AuthRequiredException();
+    final bucket = _client.storage.from('profile-avatars');
+    final previousUrl = currentUser?.avatarUrl;
+    String? path;
+    try {
+      String? url;
+      if (avatar != null) {
+        path = '$id/${DateTime.now().microsecondsSinceEpoch}.png';
+        await bucket.uploadBinary(
+          path,
+          avatar,
+          fileOptions: const FileOptions(contentType: 'image/png'),
+        );
+        url = bucket.getPublicUrl(path);
+      }
+      await _client
+          .from('profiles')
+          .update({
+            'name': name.trim(),
+            'username': username.trim(),
+            'avatar_url': ?url,
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', id)
+          .select('id')
+          .single();
+      _ownProfile = AuthUser(
+        id: id,
+        name: name.trim(),
+        username: username.trim(),
+        avatarUrl: url ?? previousUrl,
+      );
+      if (url != null && previousUrl != null) {
+        final prefix = bucket.getPublicUrl('$id/');
+        if (previousUrl.startsWith(prefix)) {
+          final file = previousUrl.substring(prefix.length);
+          if (RegExp(r'^\d+\.png$').hasMatch(file)) {
+            try {
+              await bucket.remove(['$id/$file']);
+            } catch (_) {
+              // Profil sudah tersimpan; foto lama boleh dibersihkan kemudian.
+            }
+          }
+        }
+      }
+    } on PostgrestException catch (error) {
+      if (path != null &&
+          (error.code == '23505' ||
+              error.code == '23514' ||
+              error.code == '42501')) {
+        try {
+          await bucket.remove([path]);
+        } catch (_) {}
+      }
+      if (error.code == '23505') {
+        throw const PlaceDataException('Username sudah dipakai.');
+      }
+      throw const PlaceDataException('Profil gagal disimpan. Coba lagi.');
+    } catch (_) {
+      throw const PlaceDataException('Profil gagal disimpan. Periksa koneksi.');
     }
   }
 
@@ -659,6 +772,7 @@ Post postFromFeedJson(Map<String, dynamic> json) {
     latitude: (json['latitude'] as num?)?.toDouble(),
     longitude: (json['longitude'] as num?)?.toDouble(),
     posterId: json['created_by'] as String?,
+    posterAvatarUrl: json['poster_avatar_url'] as String?,
   );
 }
 

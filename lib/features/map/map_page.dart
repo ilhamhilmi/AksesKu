@@ -15,6 +15,7 @@ import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
+import '../profile/profile_page.dart';
 
 /// Biru titik pengguna, sama dengan halaman Navigasi.
 const _userBlue = Color(0xFF2563EB);
@@ -327,6 +328,7 @@ class _MapPageState extends State<MapPage> {
             final posts = [for (final id in ids) ?_postById(id)];
 
             return _PostGroupPopup(
+              repository: widget.repository,
               posts: posts,
               likedIds: _likedIds,
               onClose: () => Navigator.of(dialogContext).pop(),
@@ -513,6 +515,7 @@ class _PinGroup {
 
 class _PostGroupPopup extends StatelessWidget {
   const _PostGroupPopup({
+    required this.repository,
     required this.posts,
     required this.likedIds,
     required this.onClose,
@@ -523,6 +526,7 @@ class _PostGroupPopup extends StatelessWidget {
   });
 
   final List<Post> posts;
+  final PlaceRepository? repository;
   final Set<String> likedIds;
   final VoidCallback onClose;
   final void Function(Post post) onLike;
@@ -563,6 +567,7 @@ class _PostGroupPopup extends StatelessWidget {
                 child: SizedBox(
                   width: width,
                   child: PostCard(
+                    onProfile: profileLink(context, repository, post.posterId),
                     post: post,
                     isLiked: likedIds.contains(post.id),
                     onLike: () => onLike(post),

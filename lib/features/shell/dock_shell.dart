@@ -115,6 +115,7 @@ class _DockShellState extends State<DockShell> {
     _ => ProfilePage(
       repository: widget.placeRepository,
       refreshToken: _feedVersion,
+      onEdited: () => setState(() => _feedVersion++),
     ),
   };
 

@@ -12,6 +12,7 @@ import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
+import '../profile/profile_page.dart';
 
 /// Jarak antar-section di halaman Cari.
 const _sectionGap = AppSpacing.xl;
@@ -41,6 +42,8 @@ class _SearchPageState extends State<SearchPage> {
   int _requestId = 0;
 
   List<Post>? _results;
+  bool _people = false;
+  List<AuthUser> _users = [];
   final _selectedCategories = <PlaceCategory>{};
   final _selectedFacilities = <Facility>{};
   PostSort _sort = PostSort.newest;
@@ -64,15 +67,26 @@ class _SearchPageState extends State<SearchPage> {
   /// Mode cari aktif saat kolom fokus atau ada filter/query yang dipakai.
   bool get _searchMode => _focusNode.hasFocus || _hasFilter;
 
+  bool get _hasQuery => _queryController.text.trim().isNotEmpty;
+
   bool get _hasFilter =>
-      _queryController.text.trim().isNotEmpty ||
-      _selectedCategories.isNotEmpty ||
-      _selectedFacilities.isNotEmpty;
+      _hasQuery ||
+      (!_people &&
+          (_selectedCategories.isNotEmpty ||
+              _selectedFacilities.isNotEmpty ||
+              _sort != PostSort.newest));
 
   void _onFocusChanged() => setState(() {});
 
   void _onQueryChanged(String value) {
     _debounce?.cancel();
+    _requestId++;
+    if (_people) {
+      _users = [];
+      _loading = _hasQuery;
+      _error = null;
+      if (!_hasQuery) _people = false;
+    }
     _debounce = Timer(_debounceDelay, _runSearch);
     setState(() {});
   }
@@ -165,17 +179,18 @@ class _SearchPageState extends State<SearchPage> {
       _selectedCategories.clear();
       _selectedFacilities.clear();
       _sort = PostSort.newest;
+      _people = false;
       _results = null;
+      _users = [];
       _error = null;
       _loading = false;
     });
   }
 
   Future<void> _runSearch() async {
+    final requestId = ++_requestId;
     final query = _queryController.text.trim();
-    if (query.isEmpty &&
-        _selectedCategories.isEmpty &&
-        _selectedFacilities.isEmpty) {
+    if (!_hasFilter) {
       setState(() {
         _results = null;
         _error = null;
@@ -194,13 +209,21 @@ class _SearchPageState extends State<SearchPage> {
       return;
     }
 
-    final requestId = ++_requestId;
     setState(() {
       _loading = true;
       _error = null;
     });
 
     try {
+      if (_people) {
+        final users = await repository.searchProfiles(query);
+        if (!mounted || requestId != _requestId) return;
+        setState(() {
+          _users = users;
+          _loading = false;
+        });
+        return;
+      }
       final posts = await repository.fetchFeed(
         categories: _selectedCategories,
         facilities: _selectedFacilities,
@@ -339,7 +362,7 @@ class _SearchPageState extends State<SearchPage> {
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return ColoredBox(
+    return Material(
       color: AppColors.canvas,
       child: SafeArea(
         bottom: false,
@@ -398,13 +421,15 @@ class _SearchPageState extends State<SearchPage> {
                         _runSearch();
                       },
                       style: theme.textTheme.bodyMedium,
-                      decoration: const InputDecoration(
-                        hintText: 'Cari nama tempat...',
-                        prefixIcon: Icon(
+                      decoration: InputDecoration(
+                        hintText: _people
+                            ? 'Cari username atau nama...'
+                            : 'Cari nama tempat...',
+                        prefixIcon: const Icon(
                           Icons.search_rounded,
                           color: AppColors.inkMuted,
                         ),
-                        contentPadding: EdgeInsets.symmetric(
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.lg,
                           vertical: AppSpacing.md,
                         ),
@@ -416,6 +441,37 @@ class _SearchPageState extends State<SearchPage> {
             ),
 
             const SizedBox(height: _sectionGap),
+            if (_hasQuery) ...[
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    label: Text('Tempat'),
+                    icon: Icon(Icons.place_outlined),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text('Pengguna'),
+                    icon: Icon(Icons.person_outline),
+                  ),
+                ],
+                selected: {_people},
+                onSelectionChanged: (selection) {
+                  _debounce?.cancel();
+                  setState(() {
+                    _people = selection.single;
+                    _results = null;
+                    _users = [];
+                  });
+                  _runSearch();
+                },
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (_hasQuery && !_people) ...[
+              _buildFilters(),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             if (_hasFilter) _buildResults() else _buildCategories(theme),
           ],
         ),
@@ -547,7 +603,7 @@ class _SearchPageState extends State<SearchPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Kategori', style: theme.textTheme.titleLarge),
+        Text('Jelajahi kategori', style: theme.textTheme.titleLarge),
         const SizedBox(height: AppSpacing.xs),
         const SizedBox(height: AppSpacing.lg),
 
@@ -617,8 +673,6 @@ class _SearchPageState extends State<SearchPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildFilters(),
-        const SizedBox(height: AppSpacing.lg),
         if (_error != null) ...[
           Text(_error!, textAlign: TextAlign.center),
           const SizedBox(height: AppSpacing.sm),
@@ -635,7 +689,20 @@ class _SearchPageState extends State<SearchPage> {
               child: CircularProgressIndicator(color: AppColors.primary700),
             ),
           )
-        else if (_results == null || _results!.isEmpty)
+        else if (_people && _users.isNotEmpty)
+          for (final user in _users)
+            ListTile(
+              leading: CircleAvatar(
+                foregroundImage: user.avatarUrl?.isNotEmpty == true
+                    ? NetworkImage(user.avatarUrl!)
+                    : null,
+                child: Text(user.name.characters.firstOrNull ?? '?'),
+              ),
+              title: Text(user.name),
+              subtitle: Text('@${user.username}'),
+              onTap: profileLink(context, widget.repository, user.id),
+            )
+        else if (_people || _results == null || _results!.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
             child: Text('Tidak ada hasil.', textAlign: TextAlign.center),
@@ -643,6 +710,7 @@ class _SearchPageState extends State<SearchPage> {
         else
           for (final post in _results!) ...[
             PostCard(
+              onProfile: profileLink(context, widget.repository, post.posterId),
               post: post,
               isLiked: _likedIds.contains(post.id),
               onLike: () => _toggleLike(post),

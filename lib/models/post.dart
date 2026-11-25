@@ -20,6 +20,7 @@ class Post {
     this.latitude,
     this.longitude,
     this.posterId,
+    this.posterAvatarUrl,
     this.posterLikeTotal,
   });
 
@@ -29,6 +30,7 @@ class Post {
 
   /// Akun pembuat postingan. Dipakai untuk mengambil total like pemiliknya.
   final String? posterId;
+  final String? posterAvatarUrl;
 
   /// Akumulasi like seluruh postingan pemilik. `null` bila belum diketahui.
   final int? posterLikeTotal;
@@ -66,6 +68,7 @@ class Post {
     longitude: longitude,
     posterId: posterId,
     posterLikeTotal: posterLikeTotal,
+    posterAvatarUrl: posterAvatarUrl,
   );
 
   Post withPosterLikeTotal(int value) => Post(
@@ -83,5 +86,6 @@ class Post {
     longitude: longitude,
     posterId: posterId,
     posterLikeTotal: value,
+    posterAvatarUrl: posterAvatarUrl,
   );
 }
