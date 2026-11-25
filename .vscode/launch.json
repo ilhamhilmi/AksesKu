@@ -1,12 +1,16 @@
 {
   "version": "0.2.0",
   "configurations": [
+
     {
       "name": "Rangkul (Supabase dev)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "args": ["--dart-define-from-file=config/dev.json"]
+      "args": [
+        "--dart-define-from-file=config/dev.json",
+        "--dart-define=BADGE_PREVIEW_USER_ID=73fc143d-bace-421c-a4fe-43e9480505d4"
+      ]
     }
   ]
 }

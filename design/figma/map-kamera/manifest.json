@@ -1,0 +1,9 @@
+{
+  "name": "AksesKu · Peta dan Kamera",
+  "id": "aksesku-map-camera-local",
+  "api": "1.0.0",
+  "main": "design.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] }
+}

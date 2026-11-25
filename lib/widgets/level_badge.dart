@@ -2,6 +2,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+enum BadgeLevel {
+  bronze(25, 'Mulai Membantu', Color(0xFFB06A2C)),
+  silver(50, 'Rajin Membantu', Color(0xFF7D8A9C)),
+  gold(100, 'Teladan Membantu', Color(0xFFD99A06));
+
+  const BadgeLevel(this.minimumLikes, this.title, this.color);
+
+  final int minimumLikes;
+  final String title;
+  final Color color;
+
+  int get number => index + 1;
+}
+
 /// Badge akumulasi like: 25 = level 1, 50 = level 2, 100 = level 3.
 class LevelBadge extends StatelessWidget {
   const LevelBadge({super.key, required this.totalLikes, this.size = 20});
@@ -11,30 +25,15 @@ class LevelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final level = totalLikes >= 100
-        ? 3
-        : totalLikes >= 50
-        ? 2
-        : totalLikes >= 25
-        ? 1
-        : 0;
-    if (level == 0) return const SizedBox.shrink();
-
-    final color = switch (level) {
-      1 => const Color(0xFFB06A2C), // bronze
-      2 => const Color(0xFF7D8A9C), // silver
-      _ => const Color(0xFFD99A06), // gold
-    };
-    final name = switch (level) {
-      1 => 'Mulai Membantu',
-      2 => 'Rajin Membantu',
-      _ => 'Teladan Membantu',
-    };
-
-    return Tooltip(
-      message: 'Level $level · $name',
-      child: _SparkleBadge(size: size, color: color),
-    );
+    for (final level in BadgeLevel.values.reversed) {
+      if (totalLikes >= level.minimumLikes) {
+        return Tooltip(
+          message: 'Level ${level.number} · ${level.title}',
+          child: _SparkleBadge(size: size, color: level.color),
+        );
+      }
+    }
+    return const SizedBox.shrink();
   }
 }
 

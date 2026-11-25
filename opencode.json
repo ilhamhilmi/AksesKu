@@ -1,0 +1,23 @@
+{
+  "mcp": {
+    "servers": {
+      "figma": {
+        "type": "remote",
+        "url": "https://mcp.figma.com/mcp"
+      },
+      "figcraft": {
+        "type": "local",
+        "command": [
+          "C:\\Program Files\\ArtCraft\\FigCraft\\figcraft-cli.exe",
+          "mcp",
+          "--attach",
+          "47800"
+        ]
+      },
+      "supabase": {
+        "type": "remote",
+        "url": "https://mcp.supabase.com/mcp?project_ref=fmbupdfgcgwfcuueslky&features=database&read_only=true"
+      }
+    }
+  }
+}

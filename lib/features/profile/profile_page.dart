@@ -136,7 +136,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     MaterialPageRoute<void>(
                       builder: (context) => MenuPage(
                         repository: widget.repository,
-                        totalLikes: _profile?.totalLikes ?? 0,
+                        totalLikes: _profile?.totalLikes,
                       ),
                     ),
                   ),

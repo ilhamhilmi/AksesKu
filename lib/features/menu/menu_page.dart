@@ -6,13 +6,14 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
 import '../notifications/notifications_page.dart';
+import 'badge_guide_page.dart';
 
 /// Menu hamburger dari halaman profil.
 class MenuPage extends StatelessWidget {
-  const MenuPage({super.key, this.repository, this.totalLikes = 0});
+  const MenuPage({super.key, this.repository, this.totalLikes});
 
   final PlaceRepository? repository;
-  final int totalLikes;
+  final int? totalLikes;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +61,7 @@ class MenuPage extends StatelessWidget {
                               ),
                             ),
                           ),
-                          LevelBadge(totalLikes: totalLikes, size: 16),
+                          LevelBadge(totalLikes: totalLikes ?? 0, size: 16),
                         ],
                       ),
                     ],
@@ -84,6 +85,16 @@ class MenuPage extends StatelessWidget {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => NotificationsPage(repository: repository),
+              ),
+            ),
+          ),
+          _item(
+            context,
+            icon: Icons.workspace_premium_outlined,
+            label: 'Panduan Badge',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BadgeGuidePage(totalLikes: totalLikes),
               ),
             ),
           ),

@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/menu/badge_guide_page.dart';
 import 'package:hci_flutter/features/menu/menu_page.dart';
+import 'package:hci_flutter/widgets/level_badge.dart';
 
 import 'fakes/fake_place_repository.dart';
 
 Future<void> pumpMenu(
   WidgetTester tester,
-  FakePlaceRepository repository,
-) async {
+  FakePlaceRepository repository, {
+  int? totalLikes,
+}) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -17,10 +20,10 @@ Future<void> pumpMenu(
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
-      home: MenuPage(repository: repository),
+      home: MenuPage(repository: repository, totalLikes: totalLikes),
     ),
   );
-  await tester.pumpAndSettle();
+  await tester.pump();
 }
 
 void main() {
@@ -30,6 +33,7 @@ void main() {
     for (final label in [
       'Pengaturan',
       'Notifikasi',
+      'Panduan Badge',
       'Aktivitas',
       'Perizinan Aplikasi',
       'Bahasa',
@@ -42,6 +46,72 @@ void main() {
         findsOneWidget,
       );
     }
+  });
+
+  testWidgets('Panduan Badge menampilkan tiga contoh di samping username', (
+    tester,
+  ) async {
+    await pumpMenu(tester, FakePlaceRepository(), totalLikes: 31);
+    await tester.tap(find.text('Panduan Badge'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final guide = find.byType(BadgeGuidePage);
+    expect(guide, findsOneWidget);
+    final podium = find.descendant(
+      of: guide,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is LevelBadge && widget.size > 40,
+      ),
+    );
+    expect(tester.widgetList<LevelBadge>(podium).map((b) => b.totalLikes), [
+      50,
+      100,
+      25,
+    ]);
+    final gold = tester.getCenter(podium.at(1));
+    expect(gold.dy, lessThan(tester.getCenter(podium.at(0)).dy));
+    expect(gold.dy, lessThan(tester.getCenter(podium.at(2)).dy));
+    expect(find.text('31 dari 50 like menuju Rajin Membantu'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      31 / 50,
+    );
+    final guideScroll = find.descendant(
+      of: find.byType(BadgeGuidePage),
+      matching: find.byType(Scrollable),
+    );
+    final explanation = find.textContaining('postinganmu yang masih tayang');
+    await tester.scrollUntilVisible(explanation, 150, scrollable: guideScroll);
+    expect(explanation, findsOneWidget);
+    for (final likes in [25, 50, 100]) {
+      final card = find.widgetWithText(Card, 'Minimal $likes like');
+      await tester.scrollUntilVisible(card, 150, scrollable: guideScroll);
+      expect(
+        find.descendant(of: card, matching: find.text('@contoh_pengguna')),
+        findsOneWidget,
+      );
+      final badge = find.descendant(
+        of: card,
+        matching: find.byType(LevelBadge),
+      );
+      expect(tester.widget<LevelBadge>(badge).totalLikes, likes);
+    }
+  });
+
+  testWidgets('progres penuh saat level tertinggi tercapai', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: BadgeGuidePage(totalLikes: 130)),
+    );
+    expect(find.text('130 like · Level tertinggi tercapai'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      1,
+    );
   });
 
   testWidgets('mode gelap masih nonaktif', (tester) async {
