@@ -50,7 +50,7 @@ Future<void> _pumpNotifications(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  await tester.pump();
 }
 
 void main() {

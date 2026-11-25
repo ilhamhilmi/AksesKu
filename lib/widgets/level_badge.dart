@@ -1,9 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Badge akumulasi like: 25 = level 1, 50 = level 2, 100 = level 3.
-///
-/// Sparkle hanya beranimasi sekali saat muncul supaya tidak membuat
-/// `pumpAndSettle` di test menggantung.
 class LevelBadge extends StatelessWidget {
   const LevelBadge({super.key, required this.totalLikes, this.size = 20});
 
@@ -56,23 +55,13 @@ class _SparkleBadgeState extends State<_SparkleBadge>
     duration: const Duration(milliseconds: 2200),
     value: 1,
   );
-  late final Animation<double> _twinkle = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 0.15, end: 1.0), weight: 1),
-    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.2), weight: 1),
-    TweenSequenceItem(tween: Tween(begin: 0.2, end: 1.0), weight: 1),
-    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.75), weight: 1),
-  ]).animate(_controller);
-  bool _started = false;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.value = 1;
-    } else {
-      _controller.forward(from: 0);
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
     }
   }
 
@@ -104,9 +93,10 @@ class _SparkleBadgeState extends State<_SparkleBadge>
 
   Widget _sparkle(double scale, double phase) {
     return AnimatedBuilder(
-      animation: _twinkle,
+      animation: _controller,
       builder: (context, _) {
-        final value = (_twinkle.value + phase) % 1;
+        final value =
+            (1 + math.cos(2 * math.pi * (_controller.value + phase))) / 2;
         return Opacity(
           opacity: 0.3 + value * 0.7,
           child: Transform.scale(

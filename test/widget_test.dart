@@ -84,7 +84,7 @@ void main() {
     await pumpShell(tester);
 
     await tester.tap(find.byKey(const ValueKey('dock-item-4')));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 4);
     expect(find.byType(ProfilePage), findsOneWidget);

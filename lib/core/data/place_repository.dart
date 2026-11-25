@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/facility.dart';
@@ -376,22 +376,29 @@ class SupabasePlaceRepository implements PlaceRepository {
     final ids = userIds.toList();
     if (ids.isEmpty) return {};
 
+    final totals = <String, int>{};
     try {
       final rows = await _client.rpc(
         'user_like_totals',
         params: {'p_user_ids': ids},
       );
-      final totals = <String, int>{};
       for (final row in rows as List) {
         final map = (row as Map).cast<String, dynamic>();
         totals[map['user_id'] as String] =
             (map['total_likes'] as num?)?.toInt() ?? 0;
       }
-      return totals;
     } catch (_) {
       // RPC belum ada / offline: badge tidak tampil, feed tetap jalan.
-      return {};
+      totals.clear();
     }
+    const previewId = String.fromEnvironment('BADGE_PREVIEW_USER_ID');
+    if (kDebugMode &&
+        previewId.isNotEmpty &&
+        ids.contains(previewId) &&
+        (totals[previewId] ?? 0) < 100) {
+      totals[previewId] = 100;
+    }
+    return totals;
   }
 
   @override

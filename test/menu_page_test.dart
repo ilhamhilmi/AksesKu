@@ -37,7 +37,10 @@ void main() {
       'Tentang',
       'Keluar',
     ]) {
-      expect(find.text(label), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(ListView), matching: find.text(label)),
+        findsOneWidget,
+      );
     }
   });
 

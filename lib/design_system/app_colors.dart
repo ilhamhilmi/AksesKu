@@ -19,7 +19,7 @@ abstract final class AppColors {
   /// Aksen wordmark "Ku" di header.
   static const brandAccent = Color(0xFFF8B24A);
 
-  // Secondary — amber. Aksen, badge, ikon pendukung.
+  // Amber untuk aksen kategori dan badge, bukan warna latar tema.
   static const secondary50 = Color(0xFFFFF8EB);
   static const secondary100 = Color(0xFFFEEDC7);
   static const secondary200 = Color(0xFFFCD98A);
@@ -60,7 +60,7 @@ abstract final class AppColors {
   static const pink700 = Color(0xFFBE185D);
 
   // Semantic — pakai ini di layar, bukan skala di atas, biar konsisten.
-  static const canvas = Color(0xFFFAF8F4);
+  static const canvas = surface;
   static const surface = Color(0xFFFFFFFF);
   static const surfaceMuted = Color(0xFFF4F1EA);
   static const surfaceInverse = Color(0xFF062453);

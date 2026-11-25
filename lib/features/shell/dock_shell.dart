@@ -87,7 +87,10 @@ class _DockShellState extends State<DockShell> {
       extendBody: true,
       body: IndexedStack(
         index: _selectedIndex,
-        children: [for (var i = 0; i < _items.length; i++) _buildPage(i)],
+        children: [
+          for (var i = 0; i < _items.length; i++)
+            TickerMode(enabled: i == _selectedIndex, child: _buildPage(i)),
+        ],
       ),
       bottomNavigationBar: _buildDock(),
     );
