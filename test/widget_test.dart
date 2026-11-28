@@ -80,6 +80,19 @@ void main() {
     expect(shell().index, 0);
   });
 
+  testWidgets('dock kembali saat keyboard ditutup', (tester) async {
+    final dock = find.byKey(const ValueKey('dock-item-1'));
+    addTearDown(tester.view.resetViewInsets);
+    await pumpShell(tester);
+    expect(dock, findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await tester.pump();
+    expect(dock, findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pump();
+    expect(dock, findsOneWidget);
+  });
+
   testWidgets('tab Profil membuka halaman profil', (WidgetTester tester) async {
     await pumpShell(tester);
 

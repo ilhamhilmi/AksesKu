@@ -92,7 +92,9 @@ class _DockShellState extends State<DockShell> {
             TickerMode(enabled: i == _selectedIndex, child: _buildPage(i)),
         ],
       ),
-      bottomNavigationBar: _buildDock(),
+      bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? null
+          : _buildDock(),
     );
   }
 
@@ -123,7 +125,7 @@ class _DockShellState extends State<DockShell> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(

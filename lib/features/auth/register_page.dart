@@ -6,6 +6,7 @@ import '../../core/auth/profile_bootstrap.dart';
 import '../../core/config/env.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
+import '../../widgets/skeleton.dart';
 import 'auth_scaffold.dart';
 import 'auth_validators.dart';
 import 'login_page.dart';
@@ -55,15 +56,21 @@ class _RegisterPageState extends State<RegisterPage> {
     }
 
     setState(() => _loading = true);
+    final client = Supabase.instance.client;
+    final username = _usernameController.text.trim();
     try {
-      final client = Supabase.instance.client;
+      if (await client.rpc<bool>(
+            'username_available',
+            params: {'p_username': username},
+          ) ==
+          false) {
+        if (mounted) _showMessage('Username sudah dipakai.');
+        return;
+      }
       final response = await client.auth.signUp(
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        data: {
-          'name': _nameController.text.trim(),
-          'username': _usernameController.text.trim(),
-        },
+        data: {'name': _nameController.text.trim(), 'username': username},
       );
       await ensureProfile(client);
       if (!mounted) return;
@@ -78,6 +85,22 @@ class _RegisterPageState extends State<RegisterPage> {
       }
     } on AuthException catch (error) {
       if (!mounted) return;
+      // Auth masks trigger errors; recheck if another sign-up claimed it first.
+      if (error.code == 'unexpected_failure') {
+        try {
+          final available = await client.rpc<bool>(
+            'username_available',
+            params: {'p_username': username},
+          );
+          if (!mounted) return;
+          if (!available) {
+            _showMessage('Username sudah dipakai.');
+            return;
+          }
+        } on PostgrestException {
+          if (!mounted) return;
+        }
+      }
       _showMessage(_authMessage(error));
     } catch (_) {
       if (!mounted) return;
@@ -252,10 +275,10 @@ class _RegisterPageState extends State<RegisterPage> {
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                    ? const SkeletonBlock(
+                        width: 60,
+                        height: 16,
+                        label: 'Mendaftarkan akun',
                       )
                     : const Text('Daftar'),
               ),

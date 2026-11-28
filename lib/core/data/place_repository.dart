@@ -10,6 +10,37 @@ import '../../models/post.dart';
 /// Urutan hasil pencarian.
 enum PostSort { newest, oldest, mostHelpful }
 
+class PlaceComment {
+  const PlaceComment({
+    required this.author,
+    required this.text,
+    required this.createdAt,
+    this.avatarUrl,
+    this.authorLikeTotal = 0,
+  });
+
+  final String author;
+  final String text;
+  final DateTime createdAt;
+  final String? avatarUrl;
+  final int authorLikeTotal;
+
+  factory PlaceComment.fromJson(
+    Map<String, dynamic> json, {
+    int authorLikeTotal = 0,
+  }) {
+    final profile = json['profiles'] as Map?;
+    final name = profile?['name'] as String?;
+    return PlaceComment(
+      author: name == null || name.trim().isEmpty ? 'Pengguna' : name,
+      text: json['body'] as String,
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
+      avatarUrl: profile?['avatar_url'] as String?,
+      authorLikeTotal: authorLikeTotal,
+    );
+  }
+}
+
 /// User Supabase Auth yang sedang masuk.
 class AuthUser {
   const AuthUser({
@@ -134,6 +165,9 @@ abstract interface class PlaceRepository {
 
   Future<List<String>> fetchPhotoUrls(String placeId);
 
+  Future<List<PlaceComment>> fetchComments(String placeId);
+  Future<PlaceComment> sendComment(String placeId, String text);
+
   Future<UserProfileData> fetchUserProfile(String userId);
 
   Future<List<AuthUser>> searchProfiles(String query);
@@ -189,10 +223,55 @@ class PlaceDataException implements Exception {
 }
 
 class SupabasePlaceRepository implements PlaceRepository {
+  static const _commentFields =
+      'author_id, body, created_at, profiles(name, avatar_url)';
   SupabasePlaceRepository(this._client);
 
   final SupabaseClient _client;
   AuthUser? _ownProfile;
+
+  @override
+  Future<List<PlaceComment>> fetchComments(String placeId) async {
+    try {
+      // shortcut: 100 komentar terbaru; tambahkan pagination bila perlu riwayat lebih panjang.
+      final rows = await _client
+          .from('place_comments')
+          .select(_commentFields)
+          .eq('place_id', placeId)
+          .order('created_at', ascending: false)
+          .order('id', ascending: false)
+          .limit(100);
+      final totals = await fetchLikeTotals({
+        for (final row in rows) row['author_id'] as String,
+      });
+      return [
+        for (final row in rows.reversed)
+          PlaceComment.fromJson(
+            row,
+            authorLikeTotal: totals[row['author_id']] ?? 0,
+          ),
+      ];
+    } catch (_) {
+      throw const PlaceDataException('Komentar gagal dimuat.');
+    }
+  }
+
+  @override
+  Future<PlaceComment> sendComment(String placeId, String text) async {
+    if (_client.auth.currentUser == null) throw const AuthRequiredException();
+    try {
+      final row = await _client
+          .from('place_comments')
+          .insert({'place_id': placeId, 'body': text.trim()})
+          .select(_commentFields)
+          .single();
+      final authorId = row['author_id'] as String;
+      final totals = await fetchLikeTotals([authorId]);
+      return PlaceComment.fromJson(row, authorLikeTotal: totals[authorId] ?? 0);
+    } catch (_) {
+      throw const PlaceDataException('Komentar gagal dikirim. Coba lagi.');
+    }
+  }
 
   @override
   AuthUser? get currentUser {

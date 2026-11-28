@@ -77,12 +77,6 @@ class MenuPage extends StatelessWidget {
           ],
           _item(
             context,
-            icon: Icons.settings_outlined,
-            label: 'Pengaturan',
-            onTap: () => _soon(context, 'Pengaturan'),
-          ),
-          _item(
-            context,
             icon: Icons.notifications_outlined,
             label: 'Notifikasi',
             onTap: () => Navigator.of(context).push(

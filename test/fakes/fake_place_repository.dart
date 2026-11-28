@@ -44,6 +44,27 @@ class FakePlaceRepository implements PlaceRepository {
   final Stream<void>? notificationChanges;
   final Set<String> likedIds;
   AuthUser authUser;
+  final _comments = <String, List<PlaceComment>>{};
+  bool failCommentSend = false;
+
+  @override
+  Future<List<PlaceComment>> fetchComments(String placeId) async =>
+      List.of(_comments[placeId] ?? const []);
+
+  @override
+  Future<PlaceComment> sendComment(String placeId, String text) async {
+    if (failCommentSend) {
+      throw const PlaceDataException('Komentar gagal dikirim. Coba lagi.');
+    }
+    final comment = PlaceComment(
+      author: authUser.name,
+      text: text,
+      createdAt: DateTime(2026, 11, 28),
+    );
+    (_comments[placeId] ??= []).add(comment);
+    return comment;
+  }
+
   final otherUser = const AuthUser(
     id: 'user-2',
     name: 'Rani Putri',

@@ -7,14 +7,16 @@ import '../../design_system/app_typography.dart';
 import '../../models/place_category.dart';
 import '../../models/post.dart';
 import '../../widgets/facility_badge.dart';
+import '../../widgets/level_badge.dart';
 import '../../widgets/poster_row.dart';
 import '../../widgets/report_sheet.dart';
+import '../../widgets/skeleton.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
 
 /// Detail tempat yang dibuka dari tombol "Lihat Detail" di kartu timeline.
 ///
-/// UI-only: komentar belum disimpan ke server. State like disinkronkan ke
+/// State like disinkronkan ke
 /// pemanggil lewat [onLikeChanged] supaya kartu di Beranda ikut berubah.
 class PlaceDetailPage extends StatefulWidget {
   const PlaceDetailPage({
@@ -41,12 +43,38 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   late List<String> _photos = widget.post.gallery;
   final _commentController = TextEditingController();
   final _commentScrollController = ScrollController();
-  final _comments = <_Comment>[];
+  final _comments = <PlaceComment>[];
+  bool _loadingComments = false;
+  bool _sendingComment = false;
+  String? _commentError;
 
   @override
   void initState() {
     super.initState();
     _loadPhotos();
+    _loadComments();
+  }
+
+  Future<void> _loadComments() async {
+    final repository = widget.repository;
+    if (repository == null || _loadingComments || _sendingComment) return;
+    setState(() {
+      _loadingComments = true;
+      _commentError = null;
+    });
+    try {
+      final comments = await repository.fetchComments(widget.post.id);
+      if (!mounted) return;
+      setState(
+        () => _comments
+          ..clear()
+          ..addAll(comments),
+      );
+    } on PlaceDataException catch (error) {
+      if (mounted) setState(() => _commentError = error.message);
+    } finally {
+      if (mounted) setState(() => _loadingComments = false);
+    }
   }
 
   Future<void> _loadPhotos() async {
@@ -127,22 +155,35 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _sendComment() {
+  Future<void> _sendComment() async {
+    final repository = widget.repository;
+    if (repository == null ||
+        _sendingComment ||
+        _loadingComments ||
+        _commentError != null) {
+      return;
+    }
     final text = _commentController.text.trim();
     if (text.isEmpty) return;
-
-    setState(() {
-      _comments.add(_Comment(author: 'Kamu', text: text, time: 'Baru saja'));
-      _commentController.clear();
-    });
-    FocusScope.of(context).unfocus();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_commentScrollController.hasClients) return;
-      _commentScrollController.jumpTo(
-        _commentScrollController.position.maxScrollExtent,
-      );
-    });
+    setState(() => _sendingComment = true);
+    try {
+      final comment = await repository.sendComment(widget.post.id, text);
+      if (!mounted) return;
+      if (_commentController.text.trim() == text) _commentController.clear();
+      setState(() => _comments.add(comment));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_commentScrollController.hasClients) return;
+        _commentScrollController.jumpTo(
+          _commentScrollController.position.maxScrollExtent,
+        );
+      });
+    } on AuthRequiredException {
+      if (mounted) _showMessage('Sesi berakhir. Silakan masuk lagi.');
+    } on PlaceDataException catch (error) {
+      if (mounted) _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _sendingComment = false);
+    }
   }
 
   Future<void> _report() async {
@@ -304,7 +345,14 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          if (_comments.isEmpty)
+          if (_loadingComments)
+            const SkeletonRows(label: 'Memuat komentar')
+          else if (_commentError != null)
+            TextButton(
+              onPressed: _loadComments,
+              child: Text('$_commentError Coba lagi'),
+            )
+          else if (_comments.isEmpty)
             Text(
               'Belum ada komentar.',
               style: theme.textTheme.bodySmall?.copyWith(
@@ -340,10 +388,12 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                   controller: _commentController,
                   minLines: 1,
                   maxLines: 3,
+                  maxLength: 500,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _sendComment(),
                   decoration: const InputDecoration(
                     hintText: 'Tulis komentar...',
+                    counterText: '',
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg,
                       vertical: AppSpacing.md,
@@ -358,7 +408,13 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                 child: Tooltip(
                   message: 'Kirim komentar',
                   child: FilledButton(
-                    onPressed: _sendComment,
+                    onPressed:
+                        widget.repository == null ||
+                            _sendingComment ||
+                            _loadingComments ||
+                            _commentError != null
+                        ? null
+                        : _sendComment,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
                       padding: EdgeInsets.zero,
@@ -368,7 +424,13 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                         ),
                       ),
                     ),
-                    child: const Icon(Icons.send_rounded, size: 20),
+                    child: _sendingComment
+                        ? const SkeletonBlock(
+                            width: 20,
+                            height: 12,
+                            label: 'Mengirim komentar',
+                          )
+                        : const Icon(Icons.send_rounded, size: 20),
                   ),
                 ),
               ),
@@ -380,26 +442,15 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   }
 }
 
-class _Comment {
-  const _Comment({
-    required this.author,
-    required this.text,
-    required this.time,
-  });
-
-  final String author;
-  final String text;
-  final String time;
-}
-
 class _CommentTile extends StatelessWidget {
   const _CommentTile({required this.comment});
 
-  final _Comment comment;
+  final PlaceComment comment;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final avatarUrl = comment.avatarUrl?.trim();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,8 +458,11 @@ class _CommentTile extends StatelessWidget {
         CircleAvatar(
           radius: 18,
           backgroundColor: AppColors.primary100,
+          foregroundImage: avatarUrl == null || avatarUrl.isEmpty
+              ? null
+              : NetworkImage(avatarUrl),
           child: Text(
-            comment.author.substring(0, 1),
+            comment.author.characters.first,
             style: theme.textTheme.labelMedium?.copyWith(
               color: AppColors.primary800,
             ),
@@ -429,9 +483,11 @@ class _CommentTile extends StatelessWidget {
                       style: theme.textTheme.titleSmall,
                     ),
                   ),
+                  if (comment.authorLikeTotal >= BadgeLevel.bronze.minimumLikes)
+                    LevelBadge(totalLikes: comment.authorLikeTotal, size: 16),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
-                    comment.time,
+                    _formatDate(comment.createdAt),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.inkMuted,
                       fontSize: 12,
@@ -540,8 +596,7 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
                           photos[index],
                           fit: BoxFit.cover,
                           excludeFromSemantics: true,
-                          loadingBuilder: (context, child, progress) =>
-                              progress == null ? child : _placeholder(),
+                          frameBuilder: SkeletonBlock.imageFrame,
                           errorBuilder: (context, error, stack) =>
                               _placeholder(),
                         ),

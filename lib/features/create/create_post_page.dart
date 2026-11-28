@@ -10,6 +10,7 @@ import '../../design_system/app_tokens.dart';
 import '../../models/facility.dart';
 import '../../models/place_category.dart';
 import '../../widgets/photo_source_sheet.dart';
+import '../../widgets/skeleton.dart';
 
 /// Form detail postingan setelah foto diambil atau dipilih dari galeri.
 ///
@@ -486,10 +487,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
               FilledButton(
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                    ? const SkeletonBlock(
+                        width: 70,
+                        height: 16,
+                        label: 'Memublikasikan postingan',
                       )
                     : const Text('Posting'),
               ),
@@ -573,11 +574,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
       return _locationBox(
         const Row(
           children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            SkeletonBlock(width: 18, height: 18),
             SizedBox(width: AppSpacing.sm),
             Expanded(child: Text('Mengambil titik lokasi kamu saat ini…')),
           ],

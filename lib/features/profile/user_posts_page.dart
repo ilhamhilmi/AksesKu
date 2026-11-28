@@ -6,6 +6,7 @@ import '../../design_system/app_tokens.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
+import '../../widgets/skeleton.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 import 'profile_page.dart';
@@ -170,8 +171,13 @@ class _UserPostsPageState extends State<UserPostsPage> {
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary700),
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        children: const [
+          PostSkeleton(),
+          SizedBox(height: AppSpacing.lg),
+          PostSkeleton(label: ''),
+        ],
       );
     }
 

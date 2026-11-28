@@ -13,6 +13,7 @@ import '../../models/place_category.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
+import '../../widgets/skeleton.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
@@ -484,7 +485,12 @@ class _MapPageState extends State<MapPage> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    if (_loading) const _MapPill(text: 'Memuat tempat...'),
+                    if (_loading)
+                      const SkeletonBlock(
+                        width: 130,
+                        height: 32,
+                        label: 'Memuat tempat',
+                      ),
                     if (_error != null)
                       _MapPill(text: _error!, onRetry: _loadPosts),
                     if (_locationError != null)

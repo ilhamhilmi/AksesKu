@@ -8,6 +8,8 @@ import '../../design_system/app_tokens.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
+import '../../widgets/skeleton.dart';
+import 'water_drop_refresh.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
@@ -300,100 +302,99 @@ class _HomePageState extends State<HomePage> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     if (_loading && _posts.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary700),
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        children: const [
+          PostSkeleton(),
+          SizedBox(height: AppSpacing.lg),
+          PostSkeleton(label: ''),
+        ],
       );
     }
 
+    return WaterDropRefresh(
+      onRefresh: _refresh,
+      child: _buildFeed(bottomInset),
+    );
+  }
+
+  Widget _buildFeed(double bottomInset) {
     if (_posts.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _refresh,
-        color: AppColors.primary700,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            SizedBox(
-              height: 320,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xxl),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _error == null
-                            ? Icons.inbox_outlined
-                            : Icons.cloud_off_rounded,
-                        size: 44,
-                        color: AppColors.inkMuted,
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          SizedBox(
+            height: 320,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xxl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _error == null
+                          ? Icons.inbox_outlined
+                          : Icons.cloud_off_rounded,
+                      size: 44,
+                      color: AppColors.inkMuted,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      _error ?? 'Belum ada postingan.',
+                      textAlign: TextAlign.center,
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      TextButton(
+                        onPressed: _loadFirstPage,
+                        child: const Text('Coba lagi'),
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        _error ?? 'Belum ada postingan.',
-                        textAlign: TextAlign.center,
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        TextButton(
-                          onPressed: _loadFirstPage,
-                          child: const Text('Coba lagi'),
-                        ),
-                      ],
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      color: AppColors.primary700,
-      child: ListView.separated(
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.page,
-          AppSpacing.lg,
-          AppSpacing.page,
-          AppSpacing.hero + AppSpacing.section + bottomInset,
-        ),
-        itemCount: _posts.length + (_loadingMore ? 1 : 0),
-        separatorBuilder: (context, index) =>
-            const SizedBox(height: AppSpacing.lg),
-        itemBuilder: (context, index) {
-          if (index >= _posts.length) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(AppSpacing.md),
-                child: CircularProgressIndicator(color: AppColors.primary700),
-              ),
-            );
-          }
-
-          final post = _posts[index];
-          return PostCard(
-            onProfile: profileLink(context, widget.repository, post.posterId),
-            post: post,
-            isLiked: _likedIds.contains(post.id),
-            onLike: () => _toggleLike(post),
-            onDetail: () => _openDetail(post),
-            onNavigate: () => openNavigationForPost(context, post),
-            onMenu: () => showPostMenu(
-              context,
-              post: post,
-              repository: widget.repository,
-              onDeleted: () => setState(() {
-                _posts.removeWhere((item) => item.id == post.id);
-                _likedIds.remove(post.id);
-              }),
-            ),
-          );
-        },
+    return ListView.separated(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.page,
+        AppSpacing.lg,
+        AppSpacing.page,
+        AppSpacing.hero + AppSpacing.section + bottomInset,
       ),
+      itemCount: _posts.length + (_loadingMore ? 1 : 0),
+      separatorBuilder: (context, index) =>
+          const SizedBox(height: AppSpacing.lg),
+      itemBuilder: (context, index) {
+        if (index >= _posts.length) {
+          return const PostSkeleton(label: 'Memuat postingan berikutnya');
+        }
+
+        final post = _posts[index];
+        return PostCard(
+          onProfile: profileLink(context, widget.repository, post.posterId),
+          post: post,
+          isLiked: _likedIds.contains(post.id),
+          onLike: () => _toggleLike(post),
+          onDetail: () => _openDetail(post),
+          onNavigate: () => openNavigationForPost(context, post),
+          onMenu: () => showPostMenu(
+            context,
+            post: post,
+            repository: widget.repository,
+            onDeleted: () => setState(() {
+              _posts.removeWhere((item) => item.id == post.id);
+              _likedIds.remove(post.id);
+            }),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hci_flutter/core/data/place_repository.dart';
 import 'package:hci_flutter/models/facility.dart';
@@ -7,6 +9,59 @@ import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
+  test(
+    'komentar memuat avatar dan badge pengomentar dalam satu batch',
+    () async {
+      const authorId = 'comment-author';
+      var badgeCalls = 0;
+      final client = SupabaseClient(
+        'https://example.supabase.co',
+        'test-key',
+        httpClient: MockClient((request) async {
+          final Object data;
+          if (request.url.path.endsWith('/user_like_totals')) {
+            badgeCalls++;
+            expect(jsonDecode(request.body)['p_user_ids'], [authorId]);
+            data = [
+              {'user_id': authorId, 'total_likes': 50},
+            ];
+          } else {
+            expect(
+              request.url.queryParameters['select'],
+              contains('avatar_url'),
+            );
+            final row = {
+              'author_id': authorId,
+              'body': 'Jalur masuknya landai.',
+              'created_at': '2026-11-28T00:00:00Z',
+              'profiles': {
+                'name': 'Dinda',
+                'avatar_url': 'https://example.com/avatar.png',
+              },
+            };
+            data = [row, row];
+          }
+          return http.Response(
+            jsonEncode(data),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+
+      final comments = await SupabasePlaceRepository(client)
+          .fetchComments('place');
+      expect(comments.map((comment) => comment.avatarUrl), [
+        'https://example.com/avatar.png',
+        'https://example.com/avatar.png',
+      ]);
+      expect(comments.map((comment) => comment.authorLikeTotal), [50, 50]);
+      expect(badgeCalls, 1);
+    },
+  );
+
   test('preview badge hanya menaikkan total akun yang dipilih', () async {
     final client = SupabaseClient(
       'https://example.supabase.co',

@@ -9,6 +9,7 @@ import '../../core/data/place_repository.dart';
 import '../../core/location/location_service.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
+import '../../widgets/skeleton.dart';
 import 'create_post_page.dart';
 
 /// Halaman Buat Postingan (tab "+").
@@ -340,8 +341,6 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
                             else if (widget.active)
                               _buildStatus()
                             else
-                              // Tab tidak aktif: jangan tampilkan spinner yang
-                              // terus beranimasi di balik IndexedStack.
                               const SizedBox.expand(),
                             if (_picked != null)
                               Positioned(
@@ -439,7 +438,15 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
 
     if (icon == null) {
       return const Center(
-        child: CircularProgressIndicator(color: AppColors.inkInverse),
+        child: FractionallySizedBox(
+          widthFactor: 0.65,
+          heightFactor: 0.65,
+          child: SkeletonBlock(
+            color: AppColors.primary800,
+            radius: AppRadius.card,
+            label: 'Menyiapkan kamera',
+          ),
+        ),
       );
     }
 

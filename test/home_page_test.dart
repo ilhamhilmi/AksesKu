@@ -1,14 +1,39 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:hci_flutter/core/data/place_repository.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/home/home_page.dart';
 import 'package:hci_flutter/features/notifications/notifications_page.dart';
+import 'package:hci_flutter/models/facility.dart';
+import 'package:hci_flutter/models/place_category.dart';
+import 'package:hci_flutter/models/post.dart';
 import 'package:hci_flutter/widgets/post_card.dart';
+import 'package:hci_flutter/widgets/skeleton.dart';
 
 import 'fakes/fake_place_repository.dart';
+
+class _PendingFeed extends FakePlaceRepository {
+  var response = Completer<List<Post>>();
+  int requests = 0;
+
+  @override
+  Future<List<Post>> fetchFeed({
+    Set<PlaceCategory> categories = const {},
+    Set<Facility> facilities = const {},
+    String? query,
+    PostSort sort = PostSort.newest,
+    int limit = 20,
+    int offset = 0,
+    String? userId,
+  }) {
+    requests++;
+    return response.future;
+  }
+}
 
 Future<void> pumpHome(
   WidgetTester tester, {
@@ -32,6 +57,64 @@ Future<void> pumpHome(
 }
 
 void main() {
+  testWidgets('tarikan yang cukup memicu water drop sampai refresh selesai', (
+    tester,
+  ) async {
+    final repository = _PendingFeed()..response.complete([samplePost]);
+    await pumpHome(tester, repository: repository);
+    repository.response = Completer<List<Post>>();
+    final feed = find.byType(ListView).first;
+    final loading = find.bySemanticsLabel('Memperbarui beranda');
+    final spinner = find.byType(SpinKitFadingFour);
+    await tester.drag(feed, const Offset(0, 35));
+    await tester.pumpAndSettle();
+    expect(repository.requests, 1);
+    expect(loading, findsNothing);
+
+    await tester.drag(feed, const Offset(0, 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(repository.requests, 2);
+    expect(loading, findsOneWidget);
+    expect(tester.widget<SpinKitFadingFour>(spinner).color, Colors.white);
+    final dots = find.descendant(
+      of: spinner,
+      matching: find.byType(FadeTransition),
+    );
+    expect(dots, findsNWidgets(4));
+    final firstOpacity = tester
+        .widget<FadeTransition>(dots.first)
+        .opacity
+        .value;
+    expect(find.byType(PostCard), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(loading, findsOneWidget);
+    expect(
+      tester.widget<FadeTransition>(dots.first).opacity.value,
+      isNot(firstOpacity),
+    );
+
+    repository.response.complete([samplePost]);
+    await tester.pumpAndSettle();
+    expect(loading, findsNothing);
+    expect(spinner, findsNothing);
+    expect(find.byType(PostCard), findsOneWidget);
+  });
+
+  testWidgets('skeleton beranda diganti kartu saat hasil tersedia', (
+    tester,
+  ) async {
+    final repository = _PendingFeed();
+    await pumpHome(tester, repository: repository);
+    expect(find.byType(PostSkeleton), findsWidgets);
+    expect(find.byType(PostCard), findsNothing);
+
+    repository.response.complete([samplePost]);
+    await tester.pumpAndSettle();
+    expect(find.byType(PostSkeleton), findsNothing);
+    expect(find.byType(PostCard), findsOneWidget);
+  });
+
   testWidgets('menampilkan header dan kartu timeline', (tester) async {
     await pumpHome(tester);
 

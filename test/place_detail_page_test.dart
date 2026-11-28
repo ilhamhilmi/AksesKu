@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fakes/fake_place_repository.dart';
+
 import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/detail/place_detail_page.dart';
 import 'package:hci_flutter/models/facility.dart';
@@ -28,6 +30,7 @@ final post = Post(
 Future<void> pumpDetail(
   WidgetTester tester, {
   bool initiallyLiked = false,
+  FakePlaceRepository? repository,
   void Function(bool liked, int likeCount)? onLikeChanged,
 }) async {
   tester.view.physicalSize = const Size(1170, 4200);
@@ -39,6 +42,7 @@ Future<void> pumpDetail(
       theme: AppTheme.light,
       home: PlaceDetailPage(
         post: post,
+        repository: repository,
         initiallyLiked: initiallyLiked,
         onLikeChanged: onLikeChanged,
       ),
@@ -152,14 +156,17 @@ void main() {
   });
 
   testWidgets('komentar dibatasi tingginya dan bisa di-scroll', (tester) async {
-    await pumpDetail(tester);
+    await pumpDetail(tester, repository: FakePlaceRepository());
+    await tester.pumpAndSettle();
+    final send = find.byTooltip('Kirim komentar');
 
     for (var i = 0; i < 6; i++) {
       await tester.enterText(
         find.byType(TextField),
         'Komentar tambahan nomor $i',
       );
-      await tester.tap(find.byTooltip('Kirim komentar'));
+      await tester.ensureVisible(send);
+      await tester.tap(send);
       await tester.pump();
     }
 
@@ -172,21 +179,38 @@ void main() {
       matching: find.byType(ListView),
     );
     expect(tester.getSize(commentList).height, lessThanOrEqualTo(320));
-  });
-
-  testWidgets('mengirim komentar menambah komentar baru', (tester) async {
-    await pumpDetail(tester);
-
-    await tester.enterText(find.byType(TextField), 'Aksesnya memang mudah.');
-    await tester.tap(find.byTooltip('Kirim komentar'));
-    await tester.pump();
-
-    expect(find.text('Aksesnya memang mudah.'), findsOneWidget);
-    expect(find.text('Kamu'), findsOneWidget);
-    expect(find.text('Baru saja'), findsOneWidget);
     expect(
-      tester.widget<TextField>(find.byType(TextField)).controller?.text,
-      isEmpty,
+      tester.widget<ListView>(commentList).childrenDelegate.estimatedChildCount,
+      11,
     );
   });
+
+  testWidgets(
+    'komentar gagal mempertahankan draf dan sukses tampil saat dibuka ulang',
+    (tester) async {
+      final repository = FakePlaceRepository()..failCommentSend = true;
+      await pumpDetail(tester, repository: repository);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'Aksesnya memang mudah.');
+      await tester.tap(find.byTooltip('Kirim komentar'));
+      await tester.pump();
+      expect(find.text('Komentar gagal dikirim. Coba lagi.'), findsOneWidget);
+      expect(find.byType(Scrollbar), findsNothing);
+
+      repository.failCommentSend = false;
+      await tester.tap(find.byTooltip('Kirim komentar'));
+      await tester.pump();
+      expect(find.text('Aksesnya memang mudah.'), findsOneWidget);
+      expect(find.text('28 Nov 2026'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        isEmpty,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpDetail(tester, repository: repository);
+      await tester.pumpAndSettle();
+      expect(find.text('Aksesnya memang mudah.'), findsOneWidget);
+    },
+  );
 }

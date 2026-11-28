@@ -4,6 +4,7 @@ import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
+import '../../widgets/skeleton.dart';
 import '../profile/user_posts_page.dart';
 
 /// Kotak masuk: like yang digabung per postingan dan upgrade badge.
@@ -97,8 +98,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary700),
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        children: const [SkeletonRows(label: 'Memuat notifikasi', count: 4)],
       );
     }
 
@@ -266,6 +268,7 @@ class _AvatarStack extends StatelessWidget {
           : Image.network(
               url,
               fit: BoxFit.cover,
+              frameBuilder: SkeletonBlock.imageFrame,
               errorBuilder: (_, _, _) => fallback,
             ),
     );
@@ -292,6 +295,7 @@ class _Cover extends StatelessWidget {
         child: Image.network(
           url,
           fit: BoxFit.cover,
+          frameBuilder: SkeletonBlock.imageFrame,
           errorBuilder: (_, _, _) => fallback,
         ),
       ),

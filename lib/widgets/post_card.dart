@@ -6,6 +6,7 @@ import '../models/place_category.dart';
 import '../models/post.dart';
 import 'facility_badge.dart';
 import 'poster_row.dart';
+import 'skeleton.dart';
 
 /// Kartu postingan. Dipakai di Beranda, hasil Cari, dan popup Peta.
 ///
@@ -235,8 +236,7 @@ class _Cover extends StatelessWidget {
                 post.coverImageUrl,
                 fit: BoxFit.cover,
                 excludeFromSemantics: true,
-                loadingBuilder: (context, child, progress) =>
-                    progress == null ? child : _placeholder(category),
+                frameBuilder: SkeletonBlock.imageFrame,
                 errorBuilder: (context, error, stack) => _placeholder(category),
               ),
             Positioned(

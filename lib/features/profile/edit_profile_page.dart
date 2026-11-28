@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/photo_source_sheet.dart';
+import '../../widgets/skeleton.dart';
 import '../auth/auth_validators.dart';
 
 class EditProfilePage extends StatefulWidget {
@@ -29,6 +30,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late String _username = widget.profile.username;
   Uint8List? _avatar;
   bool _busy = false;
+  bool _saving = false;
 
   void _message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -79,7 +81,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   Future<void> _save() async {
     if (_busy || !_form.currentState!.validate()) return;
-    setState(() => _busy = true);
+    setState(() => _saving = _busy = true);
     try {
       await widget.repository.updateMyProfile(
         name: _name.trim(),
@@ -92,7 +94,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     } on AuthRequiredException {
       if (mounted) _message('Sesi berakhir. Silakan masuk kembali.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _saving = _busy = false);
     }
   }
 
@@ -149,7 +151,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
               const SizedBox(height: AppSpacing.lg),
               FilledButton(
                 onPressed: _busy ? null : _save,
-                child: const Text('Simpan'),
+                child: _saving
+                    ? const SkeletonBlock(
+                        width: 65,
+                        height: 16,
+                        label: 'Menyimpan profil',
+                      )
+                    : const Text('Simpan'),
               ),
             ],
           ),
@@ -188,6 +196,11 @@ class _CropAvatarState extends State<_CropAvatar> {
               withCircleUi: true,
               interactive: true,
               fixCropRect: true,
+              progressIndicator: const SkeletonBlock(
+                width: 160,
+                height: 160,
+                label: 'Menyiapkan foto',
+              ),
               onStatusChanged: (status) {
                 final ready = status == CropStatus.ready;
                 if (mounted && _ready != ready) setState(() => _ready = ready);

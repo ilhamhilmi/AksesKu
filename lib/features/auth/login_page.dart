@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/auth/profile_bootstrap.dart';
 import '../../core/config/env.dart';
 import '../../design_system/app_tokens.dart';
+import '../../widgets/skeleton.dart';
 import 'auth_scaffold.dart';
 import 'auth_validators.dart';
 import 'register_page.dart';
@@ -139,10 +140,10 @@ class _LoginPageState extends State<LoginPage> {
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                    ? const SkeletonBlock(
+                        width: 60,
+                        height: 16,
+                        label: 'Sedang masuk',
                       )
                     : const Text('Masuk'),
               ),

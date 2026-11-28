@@ -28,7 +28,7 @@ class BadgeGuidePage extends StatelessWidget {
         centerTitle: true,
         title: Text(
           'Panduan Badge',
-          style: text.titleLarge?.copyWith(color: _pearl, fontFamily: 'serif'),
+          style: text.titleLarge?.copyWith(color: _pearl),
         ),
       ),
       body: ListView(
@@ -49,7 +49,6 @@ class BadgeGuidePage extends StatelessWidget {
             'Cara mendapatkan badge',
             style: text.headlineSmall?.copyWith(
               color: _pearl,
-              fontFamily: 'serif',
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -108,8 +107,7 @@ class BadgeGuidePage extends StatelessWidget {
                       Text(
                         level.title,
                         style: text.titleLarge?.copyWith(
-                          color: _pearl,
-                          fontFamily: 'serif',
+                          color: _pearl
                         ),
                       ),
                       Text(
@@ -212,22 +210,6 @@ class _BadgePodium extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _glint,
-                const SizedBox(width: AppSpacing.md),
-                Flexible(
-                  child: Text(
-                    'Podium Badge',
-                    textAlign: TextAlign.center,
-                    style: text.titleLarge?.copyWith(color: AppColors.white),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                _glint,
-              ],
-            ),
             const SizedBox(height: AppSpacing.xxl),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -393,8 +375,7 @@ class _BadgeProgress extends StatelessWidget {
             Text(
               'Progres badge kamu',
               style: text.titleLarge?.copyWith(
-                color: _pearl,
-                fontFamily: 'serif',
+                color: _pearl
               ),
             ),
             const SizedBox(height: AppSpacing.sm),

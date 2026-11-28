@@ -4,6 +4,7 @@ import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
+import '../../widgets/skeleton.dart';
 import '../menu/menu_page.dart';
 import 'edit_profile_page.dart';
 import 'user_posts_page.dart';
@@ -212,13 +213,13 @@ class _ProfilePageState extends State<ProfilePage> {
                     children: [
                       Expanded(
                         child: _Stat(
-                          count: _profile?.postCount ?? 0,
+                          count: _loading ? null : _profile?.postCount ?? 0,
                           label: 'Postingan',
                         ),
                       ),
                       Expanded(
                         child: _Stat(
-                          count: _profile?.totalLikes ?? 0,
+                          count: _loading ? null : _profile?.totalLikes ?? 0,
                           label: 'Like',
                         ),
                       ),
@@ -271,10 +272,15 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildGrid(List<UserPostThumb> posts, ThemeData theme) {
     if (_loading) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.xl),
-        child: Center(
-          child: CircularProgressIndicator(color: AppColors.primary700),
+      return Semantics(
+        label: 'Memuat profil',
+        child: GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 3,
+          crossAxisSpacing: 2,
+          mainAxisSpacing: 2,
+          children: List.filled(6, const SkeletonBlock(radius: 0)),
         ),
       );
     }
@@ -327,6 +333,7 @@ class _ProfilePageState extends State<ProfilePage> {
               : Image.network(
                   post.coverUrl,
                   fit: BoxFit.cover,
+                  frameBuilder: SkeletonBlock.imageFrame,
                   errorBuilder: (_, _, _) => const _ThumbPlaceholder(),
                 ),
         );
@@ -338,7 +345,7 @@ class _ProfilePageState extends State<ProfilePage> {
 class _Stat extends StatelessWidget {
   const _Stat({required this.count, required this.label});
 
-  final int count;
+  final int? count;
   final String label;
 
   @override
@@ -347,12 +354,15 @@ class _Stat extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          '$count',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
+        if (count == null)
+          const SkeletonBlock(width: 32, height: 24)
+        else
+          Text(
+            '$count',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
         Text(
           label,
           style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),

@@ -10,6 +10,7 @@ import '../../models/place_category.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
+import '../../widgets/skeleton.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
@@ -376,38 +377,29 @@ class _SearchPageState extends State<SearchPage> {
           ),
           children: [
             // Header hilang saat mencari supaya kolom pencarian naik ke atas.
-            AnimatedSize(
-              duration: AppMotion.base,
-              curve: AppMotion.easeSoft,
-              alignment: Alignment.topCenter,
-              child: _searchMode
-                  ? const SizedBox(width: double.infinity)
-                  : Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-                      child: Text(
-                        'Jelajahi',
-                        style: theme.textTheme.headlineLarge,
-                      ),
+            _searchMode
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                    child: Text(
+                      'Jelajahi',
+                      style: theme.textTheme.headlineLarge,
                     ),
-            ),
+                  ),
 
             Row(
               children: [
-                AnimatedSize(
-                  duration: AppMotion.base,
-                  curve: AppMotion.easeSoft,
-                  child: _searchMode
-                      ? Padding(
-                          padding: const EdgeInsets.only(right: AppSpacing.sm),
-                          child: IconButton(
-                            onPressed: _exitSearch,
-                            tooltip: 'Tutup pencarian',
-                            color: AppColors.ink,
-                            icon: const Icon(Icons.arrow_back_rounded),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
+                _searchMode
+                    ? Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: IconButton(
+                          onPressed: _exitSearch,
+                          tooltip: 'Tutup pencarian',
+                          color: AppColors.ink,
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
                 Expanded(
                   child: SizedBox(
                     height: 56,
@@ -683,12 +675,9 @@ class _SearchPageState extends State<SearchPage> {
             ),
           ),
         ] else if (_loading && _results == null)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(AppSpacing.xl),
-              child: CircularProgressIndicator(color: AppColors.primary700),
-            ),
-          )
+          _people
+              ? const SkeletonRows(label: 'Mencari pengguna')
+              : const PostSkeleton(label: 'Mencari tempat')
         else if (_people && _users.isNotEmpty)
           for (final user in _users)
             ListTile(

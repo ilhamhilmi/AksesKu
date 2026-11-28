@@ -1,7 +1,7 @@
 /// Validator form autentikasi. Pesannya bahasa Indonesia karena dipakai
 /// langsung oleh pengguna.
 final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-final _usernamePattern = RegExp(r'^[a-zA-Z0-9._]{3,30}$');
+final _usernamePattern = RegExp(r'^[a-z0-9_]+(\.[a-z0-9_]+)*$');
 
 String? validateEmail(String? value) {
   final email = value?.trim() ?? '';
@@ -26,8 +26,10 @@ String? validateName(String? value) {
 String? validateUsername(String? value) {
   final username = value?.trim() ?? '';
   if (username.isEmpty) return 'Masukkan username.';
-  if (!_usernamePattern.hasMatch(username)) {
-    return 'Username 3-30 karakter: huruf, angka, titik, atau garis bawah.';
+  if (username.length < 3 ||
+      username.length > 30 ||
+      !_usernamePattern.hasMatch(username)) {
+    return 'Gunakan 3–30 huruf kecil, angka, atau _. Titik hanya boleh di antara karakter tersebut.';
   }
   return null;
 }

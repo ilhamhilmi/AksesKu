@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/auth/auth_validators.dart';
 import 'package:hci_flutter/features/auth/login_page.dart';
 import 'package:hci_flutter/features/auth/register_page.dart';
 
@@ -21,6 +22,15 @@ TextField fieldAt(WidgetTester tester, int index) =>
     tester.widget<TextField>(find.byType(TextField).at(index));
 
 void main() {
+  test('username menerima underscore dan titik di antara karakter valid', () {
+    for (final value in ['_a_', '__a.2', 'a._.b', '42_', 'a.2']) {
+      expect(validateUsername(value), isNull, reason: value);
+    }
+    for (final value in ['.abc', 'abc.', 'a..b', 'Abc', 'a-b', 'ab']) {
+      expect(validateUsername(value), isNotNull, reason: value);
+    }
+  });
+
   testWidgets('halaman Masuk menampilkan bahasa, branding, dan form', (
     tester,
   ) async {

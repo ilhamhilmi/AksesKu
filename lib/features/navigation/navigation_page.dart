@@ -17,6 +17,7 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/place_category.dart';
 import '../../models/route.dart';
+import '../../widgets/skeleton.dart';
 import 'route_notice_dialog.dart';
 
 /// Warna garis rute, sama dengan web Rangkul.
@@ -1323,14 +1324,7 @@ class _NavigationPageState extends State<NavigationPage>
                       if (_locating || _routeStatus == _RouteStatus.loading)
                         const Padding(
                           padding: EdgeInsets.only(right: AppSpacing.sm),
-                          child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.primary700,
-                            ),
-                          ),
+                          child: SkeletonBlock(width: 16, height: 16),
                         ),
                       Expanded(
                         child: Text(
