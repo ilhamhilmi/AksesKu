@@ -1,9 +1,10 @@
 import 'dart:ui'; // ImageFilter untuk blur kaca di dock.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
+import '../../l10n/l10n.dart';
 import '../create/create_page.dart';
 import '../home/home_page.dart';
 import '../map/map_page.dart';
@@ -11,13 +12,8 @@ import '../profile/profile_page.dart';
 import '../search/search_page.dart';
 
 class _DockItem {
-  const _DockItem({
-    required this.label,
-    required this.icon,
-    required this.activeIcon,
-  });
+  const _DockItem({required this.icon, required this.activeIcon});
 
-  final String label;
   final IconData icon;
   final IconData activeIcon;
 }
@@ -36,28 +32,11 @@ class DockShell extends StatefulWidget {
 
 class _DockShellState extends State<DockShell> {
   static const List<_DockItem> _items = [
+    _DockItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded),
+    _DockItem(icon: Icons.search_rounded, activeIcon: Icons.search_rounded),
+    _DockItem(icon: Icons.add_rounded, activeIcon: Icons.add_rounded),
+    _DockItem(icon: Icons.map_outlined, activeIcon: Icons.map_rounded),
     _DockItem(
-      label: 'Home',
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
-    ),
-    _DockItem(
-      label: 'Search',
-      icon: Icons.search_rounded,
-      activeIcon: Icons.search_rounded,
-    ),
-    _DockItem(
-      label: 'Create',
-      icon: Icons.add_rounded,
-      activeIcon: Icons.add_rounded,
-    ),
-    _DockItem(
-      label: 'Maps',
-      icon: Icons.map_outlined,
-      activeIcon: Icons.map_rounded,
-    ),
-    _DockItem(
-      label: 'Profile',
       icon: Icons.person_outline_rounded,
       activeIcon: Icons.person_rounded,
     ),
@@ -165,17 +144,21 @@ class _DockShellState extends State<DockShell> {
   }
 
   Widget _buildDockSurface() {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
     return Container(
       height: 78,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(32),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.ink.withValues(alpha: 0.4),
-            blurRadius: 40,
-            offset: const Offset(0, 18),
-          ),
-        ],
+        boxShadow: dark
+            ? null
+            : [
+                BoxShadow(
+                  color: scheme.shadow.withValues(alpha: 0.4),
+                  blurRadius: 40,
+                  offset: const Offset(0, 18),
+                ),
+              ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
@@ -183,10 +166,14 @@ class _DockShellState extends State<DockShell> {
           filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.surfaceInverse.withValues(alpha: 0.86),
+              color: dark
+                  ? scheme.surface.withValues(alpha: 0.96)
+                  : AppColors.surfaceInverse.withValues(alpha: 0.86),
               borderRadius: BorderRadius.circular(32),
               border: Border.all(
-                color: AppColors.inkInverse.withValues(alpha: 0.16),
+                color: dark
+                    ? scheme.outlineVariant
+                    : AppColors.inkInverse.withValues(alpha: 0.16),
               ),
             ),
           ),
@@ -196,13 +183,14 @@ class _DockShellState extends State<DockShell> {
   }
 
   Widget _buildDockItems() {
+    final scheme = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
         final slotWidth = constraints.maxWidth / _items.length;
 
         return Stack(
           children: [
-            // Pill terang polos tanpa glow, meluncur mengikuti item aktif.
+            // Latar pilihan meluncur mengikuti item aktif.
             // Disembunyikan saat "+" aktif karena tombol plus sudah jadi
             // indikator aktifnya sendiri.
             AnimatedPositioned(
@@ -220,7 +208,9 @@ class _DockShellState extends State<DockShell> {
                   padding: const EdgeInsets.symmetric(horizontal: 5),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: AppColors.inkInverse,
+                      color: scheme.brightness == Brightness.dark
+                          ? scheme.primaryContainer
+                          : AppColors.inkInverse,
                       borderRadius: BorderRadius.circular(23),
                     ),
                   ),
@@ -252,12 +242,14 @@ class _DockShellState extends State<DockShell> {
   // di atas dock biar jadi fokus utama.
   Widget _buildPlusButton() {
     final isSelected = _selectedIndex == 2;
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
 
     return Semantics(
       key: const ValueKey('dock-item-2'),
       button: true,
       selected: isSelected,
-      label: _items[2].label,
+      label: context.strings.createTab,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _select(2),
@@ -273,27 +265,37 @@ class _DockShellState extends State<DockShell> {
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.surfaceInverse,
+              color: dark ? scheme.surface : AppColors.surfaceInverse,
               border: Border.all(
-                color: AppColors.inkInverse.withValues(
-                  alpha: isSelected ? 1 : 0.85,
-                ),
+                color: dark
+                    ? scheme.outlineVariant
+                    : AppColors.inkInverse.withValues(
+                        alpha: isSelected ? 1 : 0.85,
+                      ),
                 width: isSelected ? 2 : 1.5,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.ink.withValues(alpha: 0.4),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              boxShadow: dark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: scheme.shadow.withValues(alpha: 0.4),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
             ),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected ? AppColors.inkInverse : AppColors.primary800,
+                color: dark
+                    ? (isSelected
+                          ? scheme.primaryContainer
+                          : scheme.surfaceContainerHigh)
+                    : (isSelected
+                          ? AppColors.inkInverse
+                          : AppColors.primary800),
               ),
               child: Center(
                 child: AnimatedSwitcher(
@@ -310,9 +312,13 @@ class _DockShellState extends State<DockShell> {
                     Icons.add_rounded,
                     key: ValueKey(isSelected),
                     size: 30,
-                    color: isSelected
-                        ? AppColors.primary900
-                        : AppColors.inkInverse,
+                    color: dark
+                        ? (isSelected
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurface)
+                        : (isSelected
+                              ? AppColors.primary900
+                              : AppColors.inkInverse),
                   ),
                 ),
               ),
@@ -325,12 +331,18 @@ class _DockShellState extends State<DockShell> {
 
   Widget _buildDockItem(_DockItem item, int index) {
     final isSelected = _selectedIndex == index;
+    final scheme = Theme.of(context).colorScheme;
 
     return Semantics(
       key: ValueKey('dock-item-$index'),
       button: true,
       selected: isSelected,
-      label: item.label,
+      label: switch (index) {
+        0 => context.strings.homeTab,
+        1 => context.strings.searchTab,
+        3 => context.strings.mapTab,
+        _ => context.strings.profile,
+      },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _select(index),
@@ -354,7 +366,9 @@ class _DockShellState extends State<DockShell> {
                 key: ValueKey('$index-$isSelected'),
                 size: 26,
                 color: isSelected
-                    ? AppColors.primary900
+                    ? (scheme.brightness == Brightness.dark
+                          ? scheme.onPrimaryContainer
+                          : AppColors.primary900)
                     : AppColors.inkInverse.withValues(alpha: 0.62),
               ),
             ),

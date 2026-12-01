@@ -1,0 +1,508 @@
+{
+  "@@locale": "id",
+  "activity": "Aktivitas",
+  "liked": "Disukai",
+  "comments": "Komentar",
+  "loadingActivity": "Memuat aktivitas",
+  "activityLoadFailed": "Aktivitas gagal dimuat.",
+  "noLikedPosts": "Belum ada postingan yang disukai.",
+  "noCommentActivity": "Belum ada komentar.",
+  "loadMore": "Muat lagi",
+  "deleteComment": "Hapus komentar",
+  "deleteCommentTitle": "Hapus komentar?",
+  "deleteCommentBody": "Komentar yang dihapus tidak bisa dikembalikan.",
+  "deleteCommentFailed": "Komentar gagal dihapus. Coba lagi.",
+  "cancel": "Batal",
+  "delete": "Hapus",
+  "retry": "Coba lagi",
+  "sessionExpired": "Sesi berakhir. Silakan masuk lagi.",
+  "chooseLanguage": "Pilih bahasa aplikasi",
+  "homeTab": "Beranda",
+  "searchTab": "Pencarian",
+  "createTab": "Buat postingan",
+  "mapTab": "Peta",
+  "active": "Aktif",
+  "voiceLanguage": "Bahasa Suara Panduan",
+  "voiceUnavailable": "Panduan suara belum tersedia dalam bahasa ini di perangkatmu.",
+  "category": "Kategori",
+  "allCategories": "Semua Kategori",
+  "facilities": "Fasilitas",
+  "allFacilities": "Semua Fasilitas",
+  "databaseNotConfigured": "Database belum dikonfigurasi.",
+  "explore": "Jelajahi",
+  "closeSearch": "Tutup pencarian",
+  "searchPeopleHint": "Cari username atau nama...",
+  "searchPlacesHint": "Cari nama tempat...",
+  "places": "Tempat",
+  "sort": "Urutkan",
+  "exploreByCategory": "Jelajahi kategori",
+  "categoryFilter": "Kategori {arg1}",
+  "@categoryFilter": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "facilityFilter": "Fasilitas {arg1}",
+  "@facilityFilter": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "searchingPeople": "Mencari pengguna",
+  "searchingPlaces": "Mencari tempat",
+  "noResults": "Tidak ada hasil.",
+  "newest": "Terbaru",
+  "oldest": "Terlama",
+  "mostHelpful": "Paling Membantu",
+  "close": "Tutup",
+  "apply": "Terapkan",
+  "takePhotoFailed": "Gagal mengambil foto.",
+  "openGalleryFailed": "Gagal membuka galeri.",
+  "createPost": "Buat Postingan",
+  "createPostPhotoHint": "Ambil foto tempat atau pilih dari galeri.",
+  "removePhoto": "Hapus foto",
+  "openGallery": "Buka galeri",
+  "switchCamera": "Ganti kamera",
+  "cameraAccessRequired": "Akses kamera diperlukan",
+  "cameraAccessReason": "Izinkan kamera untuk mengambil foto tempat.",
+  "allowCamera": "Izinkan kamera",
+  "cameraPermissionOff": "Izin kamera dimatikan",
+  "cameraPermissionSettings": "Aktifkan izin kamera lewat pengaturan aplikasi.",
+  "openSettings": "Buka pengaturan",
+  "cameraUnavailable": "Kamera tidak tersedia",
+  "noCameraMessage": "Perangkat ini tidak punya kamera. Kamu masih bisa memilih dari galeri.",
+  "cameraFailed": "Kamera gagal dibuka",
+  "cameraRetry": "Coba lagi, atau pilih foto dari galeri.",
+  "preparingCamera": "Menyiapkan kamera",
+  "cameraPreview": "Pratinjau kamera",
+  "selectedPhoto": "Foto yang dipilih",
+  "photoUnavailable": "Foto tidak bisa ditampilkan.",
+  "takePhoto": "Ambil foto",
+  "locationNotReady": "Lokasi belum tersedia. Pastikan GPS menyala lalu coba lagi.",
+  "locationNotLocked": "Lokasi belum terkunci. Coba perbarui lokasi.",
+  "leavePostTitle": "Tinggalkan postingan?",
+  "leavePostBody": "Foto dan isian yang sudah kamu masukkan akan hilang.",
+  "keepEditing": "Lanjut mengisi",
+  "signOut": "Keluar",
+  "noSelection": "Belum dipilih",
+  "placeCategory": "Kategori Tempat",
+  "accessibilityFacilities": "Fasilitas Disabilitas",
+  "choose": "Pilih",
+  "postDetails": "Detail Postingan",
+  "coverHint": "Foto pertama jadi sampul. Maksimal 3 foto.",
+  "placeName": "Nama tempat",
+  "placeNameExample": "Contoh: Taman Suropati",
+  "placeNameRequired": "Nama tempat wajib diisi.",
+  "maxPlaceName": "Maksimal 120 karakter.",
+  "placeStory": "Cerita, Detail Jalur / Tempat",
+  "placeStoryHint": "Bagaimana aksesibilitas tempat ini?",
+  "placeStoryRequired": "Cerita wajib diisi.",
+  "placeCategoryRequired": "Pilih kategori tempat.",
+  "location": "Lokasi",
+  "publishingPost": "Memublikasikan postingan",
+  "publishPost": "Posting",
+  "photoNumber": "Foto {arg1}",
+  "@photoNumber": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "fetchingLocation": "Mengambil titik lokasi kamu saat ini…",
+  "refreshLocation": "Perbarui lokasi",
+  "yourLocation": "Lokasi kamu",
+  "settings": "Pengaturan",
+  "notifications": "Notifikasi",
+  "badgeGuide": "Panduan Badge",
+  "appPermissions": "Perizinan Aplikasi",
+  "language": "Bahasa",
+  "darkMode": "Mode Gelap",
+  "about": "Tentang",
+  "aboutTagline": "Platform berbagi informasi aksesibilitas.",
+  "aboutBody": "AksesKu membantu pengguna menemukan tempat yang ramah disabilitas.",
+  "signOutTitle": "Keluar dari akun?",
+  "signOutBody": "Kamu perlu masuk lagi untuk memakai AksesKu.",
+  "signOutFailed": "Gagal keluar. Coba lagi.",
+  "contributionGuide": "PANDUAN KONTRIBUSI",
+  "earnBadges": "Cara mendapatkan badge",
+  "badgeExplanation": "Like dari semua postinganmu yang masih tayang dijumlahkan. Di samping username, kamu akan melihat badge tertinggi yang sudah kamu raih.",
+  "badgeExample": "Misalnya, 10 like dari satu postingan dan 15 dari postingan lain sudah cukup untuk meraih Perunggu.",
+  "badgeCollection": "KOLEKSI BADGE",
+  "minimumLikes": "Minimal {arg1} like",
+  "@minimumLikes": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "bronzeContribution": "Kontribusimu mulai membantu pengguna lain.",
+  "silverContribution": "Kontribusimu sudah membantu lebih banyak pengguna.",
+  "goldContribution": "Kontribusimu jadi teladan bagi komunitas.",
+  "badgePreview": "Contoh tampilan",
+  "silver": "Perak",
+  "gold": "Emas",
+  "bronze": "Perunggu",
+  "badgeProgressUnavailable": "Progres belum tersedia. Coba buka kembali dari profil.",
+  "highestBadge": "{arg1} like · Level tertinggi tercapai",
+  "@highestBadge": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "badgeProgress": "{arg1} dari {arg2} like menuju {arg3}",
+  "@badgeProgress": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      },
+      "arg3": {
+        "type": "String"
+      }
+    }
+  },
+  "achievements": "PENCAPAIANMU",
+  "yourBadgeProgress": "Progres badge kamu",
+  "highestBadgeTip": "Terus berbagi informasi aksesibilitas. Kontribusimu bisa jadi inspirasi bagi pengguna lain!",
+  "nextBadgeTip": "Terus bagikan informasi aksesibilitas. Setiap postingan bisa membantu orang lain dan mendekatkanmu ke badge berikutnya!",
+  "locationUnavailable": "Lokasi tidak tersedia.",
+  "closePost": "Tutup postingan",
+  "mapPost": "Postingan {arg1}",
+  "@mapPost": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "mapCluster": "{arg1} postingan di {arg2}",
+  "@mapCluster": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "loadingPlaces": "Memuat tempat",
+  "myLocation": "Lokasi saya",
+  "back": "Kembali",
+  "authTagline": "Berbagi info aksesibilitas tempat publik.",
+  "accountCreated": "Akun dibuat. Cek email untuk konfirmasi, lalu masuk kembali.",
+  "registerConnection": "Pendaftaran belum berhasil. Periksa koneksi.",
+  "emailRegistered": "Email ini sudah terdaftar. Silakan masuk.",
+  "weakPassword": "Kata sandi belum memenuhi syarat.",
+  "tooManyRequests": "Terlalu banyak percobaan. Coba lagi nanti.",
+  "registerFailed": "Pendaftaran belum berhasil. Coba lagi.",
+  "useExistingAccount": "Gunakan akun yang sudah ada",
+  "fullName": "Nama lengkap",
+  "emailExample": "emailkamu@email.com",
+  "password": "Kata sandi",
+  "showPassword": "Tampilkan kata sandi",
+  "hidePassword": "Sembunyikan kata sandi",
+  "confirmPassword": "Konfirmasi kata sandi",
+  "showPasswordConfirmation": "Tampilkan konfirmasi kata sandi",
+  "hidePasswordConfirmation": "Sembunyikan konfirmasi kata sandi",
+  "repeatPassword": "Ulangi kata sandi.",
+  "passwordMismatch": "Kata sandi tidak sama.",
+  "termsAgreement": "Saya menyetujui Kebijakan Privasi dan Ketentuan Layanan AksesKu.",
+  "termsRequired": "Setujui kebijakan privasi dan ketentuan untuk melanjutkan.",
+  "registering": "Mendaftarkan akun",
+  "register": "Daftar",
+  "loginConnection": "Masuk belum berhasil. Periksa koneksi.",
+  "invalidCredentials": "Email atau kata sandi salah.",
+  "emailUnconfirmed": "Email belum dikonfirmasi. Cek kotak masuk.",
+  "loginFailed": "Masuk belum berhasil. Coba lagi.",
+  "createAccount": "Buat akun baru",
+  "loggingIn": "Sedang masuk",
+  "signIn": "Masuk",
+  "supabaseNotConfigured": "Supabase belum dikonfigurasi.\nJalankan dengan --dart-define-from-file=config/dev.json.",
+  "loadingNotifications": "Memuat notifikasi",
+  "noNotifications": "Belum ada notifikasi.",
+  "noPosts": "Belum ada postingan.",
+  "profilePhotoUnavailable": "Foto tidak dapat dibuka. Periksa izin kamera atau pilih gambar lain.",
+  "signInAgain": "Sesi berakhir. Silakan masuk kembali.",
+  "editProfile": "Edit profil",
+  "changeProfilePhoto": "Ubah foto profil",
+  "savingProfile": "Menyimpan profil",
+  "save": "Simpan",
+  "adjustPhoto": "Sesuaikan foto",
+  "adjustPhotoHint": "Geser dan cubit untuk menyesuaikan foto di dalam lingkaran.",
+  "preparingPhoto": "Menyiapkan foto",
+  "cropFailed": "Gagal memotong foto. Coba lagi.",
+  "usePhoto": "Gunakan foto",
+  "profile": "Profil",
+  "posts": "Postingan",
+  "notSignedIn": "Belum masuk.",
+  "menu": "Menu",
+  "likes": "Like",
+  "loadingProfile": "Memuat profil",
+  "loadingMorePosts": "Memuat postingan berikutnya",
+  "refreshingHome": "Memperbarui beranda",
+  "beforeNavigation": "Sebelum memulai navigasi",
+  "routeNotice": "Rute ini mengarahkan Anda ke fasilitas jalur disabilitas, namun kami tidak menjamin seluruh jalur perjalanan dari titik awal Anda sepenuhnya aksesibel. Harap tetap berhati-hati di jalan.",
+  "routeNoticeCountdown": "Menutup dalam {arg1} detik",
+  "@routeNoticeCountdown": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "gotIt": "Mengerti",
+  "deviceLocationUnavailable": "Lokasi perangkat belum tersedia. Pastikan GPS atau layanan lokasi menyala dan kamu berada di area dengan sinyal.",
+  "deviceLocationFailed": "Lokasi perangkat tidak dapat dibaca. Coba lagi di area dengan sinyal yang lebih baik.",
+  "deviceLocationTimeout": "Membaca lokasi terlalu lama. Coba lagi di area dengan sinyal yang lebih baik.",
+  "navigation": "Navigasi",
+  "destinationLocation": "Lokasi tujuan, {arg1}",
+  "@destinationLocation": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "userLocation": "Lokasi Anda",
+  "liveNavigation": "Navigasi live",
+  "locationAccuracy": "Akurasi ±{arg1} m",
+  "@locationAccuracy": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "remainingDistance": "Jarak tersisa",
+  "estimatedTime": "Estimasi",
+  "routeFailed": "Rute gagal dihitung. Periksa koneksi internet, lalu coba lagi.",
+  "recalculateRoute": "Hitung ulang rute",
+  "mapNotLoading": "Peta tidak dapat memuat gambar jalan. Petunjuk arah teks tetap bisa dipakai. Koordinat tujuan: {arg1}.",
+  "@mapNotLoading": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceGuidance": "Panduan suara",
+  "voiceGuidanceHint": "Langkah baru dibacakan otomatis.",
+  "directions": "Petunjuk arah",
+  "directionsPending": "Petunjuk arah muncul setelah lokasi perangkat terbaca dan rute berhasil dihitung.",
+  "navigationAttribution": "Peta © OpenStreetMap contributors · rute OSRM",
+  "showNavigationSummary": "Tampilkan ringkasan navigasi",
+  "showDirections": "Tampilkan petunjuk arah",
+  "hideDirections": "Sembunyikan petunjuk arah",
+  "navigationSheetHint": "Geser panel ke atas atau ke bawah, atau ketuk untuk pindah",
+  "retryLocation": "Coba baca lokasi lagi",
+  "now": "Sekarang",
+  "distanceAway": "{arg1} lagi",
+  "@distanceAway": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "requestingLocation": "Meminta lokasi perangkat…",
+  "calculatingRoute": "Menghitung rute…",
+  "upcomingDirections": "Petunjuk arah akan muncul setelah rute berhasil dihitung.",
+  "liveLocation": "Lokasi live",
+  "locationInactive": "Lokasi tidak aktif",
+  "lookingForLocation": "Mencari lokasi…",
+  "locationNotActiveYet": "Lokasi belum aktif",
+  "followMyLocation": "Ikuti lokasi saya",
+  "followLocation": "Ikuti lokasi",
+  "headingModeActive": "Mode arah jalan aktif. Ketuk untuk mode utara.",
+  "northModeActive": "Mode utara aktif. Ketuk untuk mengikuti arah jalan.",
+  "actNow": "Lakukan sekarang",
+  "coordinatesUnavailable": "Koordinat {arg1} belum tersedia.",
+  "@coordinatesUnavailable": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "reportSent": "Laporan terkirim. Terima kasih.",
+  "placeDetails": "Detail Tempat",
+  "postedOn": "Diposting {arg1}",
+  "@postedOn": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "accessibilityHeading": "FASILITAS DISABILITAS",
+  "unlike": "Batalkan suka",
+  "like": "Suka",
+  "likedByPeople": "Suka, {arg1} orang",
+  "@likedByPeople": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "report": "Laporkan",
+  "navigateToPlace": "Navigasi ke tempat",
+  "loadingComments": "Memuat komentar",
+  "errorWithRetry": "{arg1} Coba lagi",
+  "@errorWithRetry": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "writeComment": "Tulis komentar...",
+  "sendComment": "Kirim komentar",
+  "sendingComment": "Mengirim komentar",
+  "photoIndex": "Foto {arg1} dari {arg2}, {arg3}",
+  "@photoIndex": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      },
+      "arg3": {
+        "type": "String"
+      }
+    }
+  },
+  "previousPhoto": "Foto sebelumnya",
+  "nextPhoto": "Foto berikutnya",
+  "postMenu": "Menu postingan",
+  "viewDetails": "Lihat Detail",
+  "deletePost": "Hapus postingan",
+  "deletePostTitle": "Hapus postingan ini?",
+  "deletePostBody": "Postingan, foto, dan komentarnya akan dihapus permanen.",
+  "postDeleted": "Postingan dihapus.",
+  "postedBy": "Diposting oleh {arg1}",
+  "@postedBy": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "postedByWithBadge": "Diposting oleh {arg1}, {arg2}",
+  "@postedByWithBadge": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "incorrectInformation": "Informasi tidak akurat",
+  "inappropriateContent": "Konten tidak pantas",
+  "spam": "Spam atau promosi",
+  "notAccessibilityRelated": "Tidak relevan dengan aksesibilitas",
+  "reportPost": "Laporkan postingan",
+  "reportNotes": "Keterangan tambahan (opsional)",
+  "sendReport": "Kirim laporan",
+  "loadingPosts": "Memuat postingan",
+  "bronzeBadge": "Mulai Membantu",
+  "silverBadge": "Rajin Membantu",
+  "goldBadge": "Teladan Membantu",
+  "badgeLevel": "Level {arg1} · {arg2}",
+  "@badgeLevel": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseFromGallery": "Pilih dari galeri",
+  "ramp": "Ramp landai",
+  "accessibleLift": "Lift aksesibel",
+  "accessibleToilet": "Toilet aksesibel",
+  "guidingBlock": "Guiding block",
+  "accessibleParking": "Parkir aksesibel",
+  "attractions": "Wisata",
+  "foodAndDrink": "Kuliner",
+  "transportation": "Transportasi",
+  "placesOfWorship": "Ibadah",
+  "publicFacilities": "Fasilitas Umum",
+  "healthcare": "Fasilitas Kesehatan",
+  "shopping": "Pusat Perbelanjaan",
+  "other": "Lainnya",
+  "locationServicesOff": "Layanan lokasi perangkat mati. Nyalakan GPS lalu coba lagi.",
+  "locationPermissionPermanent": "Izin lokasi ditolak permanen. Aktifkan lewat Pengaturan aplikasi, lalu coba lagi.",
+  "locationPermissionDenied": "Akses lokasi ditolak. Izinkan lokasi untuk aplikasi ini, lalu coba lagi.",
+  "someone": "Seseorang",
+  "people": "Pengguna",
+  "likeNotification": "{arg1} merasa terbantu oleh postingan kamu",
+  "@likeNotification": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      }
+    }
+  },
+  "likesNotification": "{arg1} dan {arg2} lainnya merasa terbantu oleh postingan kamu",
+  "@likesNotification": {
+    "placeholders": {
+      "arg1": {
+        "type": "String"
+      },
+      "arg2": {
+        "type": "String"
+      }
+    }
+  },
+  "bronzeBadgeNotification": "Kamu mendapat badge Mulai Membantu",
+  "silverBadgeNotification": "Kamu mendapat badge Rajin Membantu",
+  "goldBadgeNotification": "Kamu mendapat badge Teladan Membantu",
+  "commentsLoadFailed": "Komentar gagal dimuat.",
+  "sendCommentFailed": "Komentar gagal dikirim. Coba lagi.",
+  "profileLoadFailed": "Gagal memuat profil. Coba lagi.",
+  "profileLoadConnection": "Gagal memuat profil. Periksa koneksi.",
+  "userSearchFailed": "Gagal mencari pengguna. Coba lagi.",
+  "usernameTaken": "Username sudah dipakai.",
+  "profileSaveFailed": "Profil gagal disimpan. Coba lagi.",
+  "profileSaveConnection": "Profil gagal disimpan. Periksa koneksi.",
+  "postUnavailable": "Postingan ini tidak tersedia.",
+  "likeSaveFailed": "Gagal menyimpan suka. Coba lagi.",
+  "likeSaveConnection": "Gagal menyimpan suka. Periksa koneksi lalu coba lagi.",
+  "serverLoadFailed": "Gagal memuat data dari server. Coba lagi.",
+  "dataLoadFailed": "Gagal memuat data. Periksa koneksi lalu coba lagi.",
+  "notificationsLoadFailed": "Gagal memuat notifikasi. Coba lagi.",
+  "notificationsLoadConnection": "Gagal memuat notifikasi. Periksa koneksi lalu coba lagi.",
+  "invalidPost": "Periksa kembali isian postinganmu.",
+  "postSaveFailed": "Gagal menyimpan postingan. Coba lagi.",
+  "postSaveConnection": "Gagal mengunggah foto atau menyimpan postingan. Periksa koneksi lalu coba lagi.",
+  "postNotFound": "Postingan tidak ditemukan.",
+  "postDeleteFailed": "Gagal menghapus postingan. Coba lagi.",
+  "postDeleteConnection": "Gagal menghapus postingan. Periksa koneksi lalu coba lagi.",
+  "postPhotosFailed": "Gagal memuat foto tempat.",
+  "emailRequired": "Masukkan email.",
+  "invalidEmail": "Format email tidak valid.",
+  "passwordRequired": "Masukkan kata sandi.",
+  "passwordTooShort": "Kata sandi minimal 8 karakter.",
+  "fullNameRequired": "Masukkan nama lengkap.",
+  "fullNameTooShort": "Nama lengkap minimal 2 karakter.",
+  "usernameRequired": "Masukkan username.",
+  "invalidUsername": "Gunakan 3–30 huruf kecil, angka, atau _. Titik hanya boleh di antara karakter tersebut.",
+  "leaveDraft": "Keluar"
+}

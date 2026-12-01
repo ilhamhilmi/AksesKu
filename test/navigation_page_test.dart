@@ -1,8 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:hci_flutter/core/config/app_preferences.dart';
 import 'package:hci_flutter/core/location/heading_service.dart';
 import 'package:hci_flutter/core/location/location_service.dart';
 import 'package:hci_flutter/core/map/osrm_client.dart';
@@ -32,6 +34,7 @@ const _route = WalkingRoute(
   steps: [
     RouteStep(
       instruction: 'Mulai perjalanan di Jalan Melati.',
+      englishInstruction: 'Start on Jalan Melati.',
       distanceMeters: 500,
       maneuver: 'depart',
       location: _origin,
@@ -103,20 +106,24 @@ Future<void> pumpNavigation(
   required LocationService locationService,
   required OsrmClient osrmClient,
   HeadingService? headingService,
+  AppPreferences? preferences,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.light,
-      home: NavigationPage(
-        destination: _destination,
-        category: PlaceCategory.ibadah,
-        locationService: locationService,
-        osrmClient: osrmClient,
-        headingService: headingService ?? _FakeHeadingService(),
+    AppPreferencesScope(
+      preferences: preferences ?? AppPreferences(),
+      child: MaterialApp(
+        theme: AppTheme.light,
+        home: NavigationPage(
+          destination: _destination,
+          category: PlaceCategory.ibadah,
+          locationService: locationService,
+          osrmClient: osrmClient,
+          headingService: headingService ?? _FakeHeadingService(),
+        ),
       ),
     ),
   );
@@ -133,6 +140,57 @@ Future<void> settleNavigation(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('bahasa suara EN tidak mengubah bahasa tampilan navigasi', (
+    tester,
+  ) async {
+    final preferences = AppPreferences();
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('flutter_tts');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return call.method == 'isLanguageAvailable' ? true : 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await pumpNavigation(
+      tester,
+      preferences: preferences,
+      locationService: _FakeLocationService(
+        fixes: const [LocationFix(coordinate: _origin, accuracyMeters: 8)],
+      ),
+      osrmClient: _FakeOsrmClient(_route),
+    );
+    await settleNavigation(tester);
+    expect(find.text('Bahasa Suara Panduan').hitTestable(), findsOneWidget);
+
+    await tester.tap(find.text('Panduan suara'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('EN'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(preferences.voiceLanguage, 'en');
+    expect(preferences.language, 'id');
+    expect(
+      find.text('Mulai perjalanan di Jalan Melati.').hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      calls
+          .where((call) => call.method == 'setLanguage')
+          .map((call) => call.arguments),
+      ['id-ID', 'en-US'],
+    );
+    expect(
+      calls
+          .where((call) => call.method == 'speak')
+          .map((call) => call.arguments),
+      ['Mulai perjalanan di Jalan Melati.', 'Start on Jalan Melati.'],
+    );
+  });
+
   testWidgets('pemberitahuan rute ditutup otomatis setelah lima detik', (
     tester,
   ) async {
@@ -221,6 +279,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Tiba di tujuan.').hitTestable(), findsOneWidget);
+    await tester.ensureVisible(find.textContaining('OpenStreetMap'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('OpenStreetMap').hitTestable(), findsOneWidget);
 
     // Penuh -> peek: hanya judul dan kartu manuver.

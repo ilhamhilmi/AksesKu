@@ -1,15 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/profile_bootstrap.dart';
 import '../../core/config/env.dart';
-import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/skeleton.dart';
 import 'auth_scaffold.dart';
 import 'auth_validators.dart';
 import 'login_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Halaman Daftar. Submit memakai Supabase Auth.
 class RegisterPage extends StatefulWidget {
@@ -51,7 +51,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
     FocusScope.of(context).unfocus();
     if (!Env.hasSupabaseConfig) {
-      _showMessage('Database belum dikonfigurasi.');
+      _showMessage(context.strings.databaseNotConfigured);
       return;
     }
 
@@ -64,7 +64,7 @@ class _RegisterPageState extends State<RegisterPage> {
             params: {'p_username': username},
           ) ==
           false) {
-        if (mounted) _showMessage('Username sudah dipakai.');
+        if (mounted) _showMessage(context.strings.usernameTaken);
         return;
       }
       final response = await client.auth.signUp(
@@ -78,9 +78,7 @@ class _RegisterPageState extends State<RegisterPage> {
       if (response.session != null) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       } else {
-        _showMessage(
-          'Akun dibuat. Cek email untuk konfirmasi, lalu masuk kembali.',
-        );
+        _showMessage(context.strings.accountCreated);
         _openLogin();
       }
     } on AuthException catch (error) {
@@ -94,7 +92,7 @@ class _RegisterPageState extends State<RegisterPage> {
           );
           if (!mounted) return;
           if (!available) {
-            _showMessage('Username sudah dipakai.');
+            _showMessage(context.strings.usernameTaken);
             return;
           }
         } on PostgrestException {
@@ -104,7 +102,7 @@ class _RegisterPageState extends State<RegisterPage> {
       _showMessage(_authMessage(error));
     } catch (_) {
       if (!mounted) return;
-      _showMessage('Pendaftaran belum berhasil. Periksa koneksi.');
+      _showMessage(context.strings.registerConnection);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -131,15 +129,15 @@ class _RegisterPageState extends State<RegisterPage> {
     final message = error.message.toLowerCase();
     if (message.contains('already registered') ||
         message.contains('already been registered')) {
-      return 'Email ini sudah terdaftar. Silakan masuk.';
+      return context.strings.emailRegistered;
     }
     if (message.contains('password')) {
-      return 'Kata sandi belum memenuhi syarat.';
+      return context.strings.weakPassword;
     }
     if (message.contains('too many requests')) {
-      return 'Terlalu banyak percobaan. Coba lagi nanti.';
+      return context.strings.tooManyRequests;
     }
-    return 'Pendaftaran belum berhasil. Coba lagi.';
+    return context.strings.registerFailed;
   }
 
   @override
@@ -147,7 +145,7 @@ class _RegisterPageState extends State<RegisterPage> {
     final theme = Theme.of(context);
 
     return AuthScaffold(
-      footerLabel: 'Gunakan akun yang sudah ada',
+      footerLabel: context.strings.useExistingAccount,
       onFooterPressed: _openLogin,
       form: Form(
         key: _formKey,
@@ -160,8 +158,11 @@ class _RegisterPageState extends State<RegisterPage> {
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
-                decoration: const InputDecoration(labelText: 'Nama lengkap'),
-                validator: validateName,
+                decoration: InputDecoration(
+                  labelText: context.strings.fullName,
+                ),
+                validator: (value) =>
+                    context.validationMessage(validateName(value)),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
@@ -176,7 +177,8 @@ class _RegisterPageState extends State<RegisterPage> {
                   labelText: 'Username',
                   prefixText: '@',
                 ),
-                validator: validateUsername,
+                validator: (value) =>
+                    context.validationMessage(validateUsername(value)),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
@@ -185,11 +187,12 @@ class _RegisterPageState extends State<RegisterPage> {
                 textInputAction: TextInputAction.next,
                 autocorrect: false,
                 autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Email',
-                  hintText: 'emailkamu@email.com',
+                  hintText: context.strings.emailExample,
                 ),
-                validator: validateEmail,
+                validator: (value) =>
+                    context.validationMessage(validateEmail(value)),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
@@ -198,13 +201,13 @@ class _RegisterPageState extends State<RegisterPage> {
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.newPassword],
                 decoration: InputDecoration(
-                  labelText: 'Kata sandi',
+                  labelText: context.strings.password,
                   suffixIcon: IconButton(
                     onPressed: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
                     tooltip: _obscurePassword
-                        ? 'Tampilkan kata sandi'
-                        : 'Sembunyikan kata sandi',
+                        ? context.strings.showPassword
+                        : context.strings.hidePassword,
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_outlined
@@ -212,7 +215,8 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   ),
                 ),
-                validator: validatePassword,
+                validator: (value) =>
+                    context.validationMessage(validatePassword(value)),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
@@ -222,13 +226,13 @@ class _RegisterPageState extends State<RegisterPage> {
                 autofillHints: const [AutofillHints.newPassword],
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
-                  labelText: 'Konfirmasi kata sandi',
+                  labelText: context.strings.confirmPassword,
                   suffixIcon: IconButton(
                     onPressed: () =>
                         setState(() => _obscureConfirm = !_obscureConfirm),
                     tooltip: _obscureConfirm
-                        ? 'Tampilkan konfirmasi kata sandi'
-                        : 'Sembunyikan konfirmasi kata sandi',
+                        ? context.strings.showPasswordConfirmation
+                        : context.strings.hidePasswordConfirmation,
                     icon: Icon(
                       _obscureConfirm
                           ? Icons.visibility_outlined
@@ -238,10 +242,10 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Ulangi kata sandi.';
+                    return context.strings.repeatPassword;
                   }
                   if (value != _passwordController.text) {
-                    return 'Kata sandi tidak sama.';
+                    return context.strings.passwordMismatch;
                   }
                   return null;
                 },
@@ -256,8 +260,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Saya menyetujui Kebijakan Privasi dan Ketentuan Layanan '
-                  'AksesKu.',
+                  context.strings.termsAgreement,
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -265,9 +268,9 @@ class _RegisterPageState extends State<RegisterPage> {
                 Padding(
                   padding: const EdgeInsets.only(left: AppSpacing.md),
                   child: Text(
-                    'Setujui kebijakan privasi dan ketentuan untuk melanjutkan.',
+                    context.strings.termsRequired,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.danger600,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
                 ),
@@ -275,12 +278,12 @@ class _RegisterPageState extends State<RegisterPage> {
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading
-                    ? const SkeletonBlock(
+                    ? SkeletonBlock(
                         width: 60,
                         height: 16,
-                        label: 'Mendaftarkan akun',
+                        label: context.strings.registering,
                       )
-                    : const Text('Daftar'),
+                    : Text(context.strings.register),
               ),
             ],
           ),

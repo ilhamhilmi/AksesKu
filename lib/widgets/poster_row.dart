@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../design_system/app_colors.dart';
 import '../design_system/app_tokens.dart';
 import 'level_badge.dart';
+import '../l10n/l10n.dart';
 
 /// Baris identitas pemosting. Dipakai di kartu timeline dan halaman detail.
 class PosterRow extends StatelessWidget {
@@ -30,8 +30,8 @@ class PosterRow extends StatelessWidget {
       button: onTap != null,
       onTap: onTap,
       label: subtitle == null
-          ? 'Diposting oleh $name'
-          : 'Diposting oleh $name, $subtitle',
+          ? context.strings.postedBy(name)
+          : context.strings.postedByWithBadge(name, subtitle!),
       child: ExcludeSemantics(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -40,14 +40,14 @@ class PosterRow extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: AppColors.primary100,
+                backgroundColor: theme.colorScheme.primaryContainer,
                 foregroundImage: avatarUrl?.isNotEmpty == true
                     ? NetworkImage(avatarUrl!)
                     : null,
                 child: Text(
                   _initials(name),
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: AppColors.primary800,
+                    color: theme.colorScheme.onPrimaryContainer,
                   ),
                 ),
               ),
@@ -82,7 +82,7 @@ class PosterRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.inkMuted,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 13,
                         ),
                       ),

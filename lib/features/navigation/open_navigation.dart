@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/post.dart';
 import '../../models/route.dart';
 import 'navigation_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Buka halaman Navigasi menuju tempat pada [post].
 ///
@@ -16,7 +17,11 @@ void openNavigationForPost(BuildContext context, Post post) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('Koordinat ${post.placeName} belum tersedia.')),
+        SnackBar(
+          content: Text(
+            context.strings.coordinatesUnavailable((post.placeName).toString()),
+          ),
+        ),
       );
     return;
   }

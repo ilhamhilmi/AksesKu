@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
-import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/post.dart';
 import '../../widgets/post_card.dart';
@@ -10,6 +9,7 @@ import '../../widgets/skeleton.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 import 'profile_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Feed vertikal berisi semua postingan satu pengguna.
 class UserPostsPage extends StatefulWidget {
@@ -104,11 +104,11 @@ class _UserPostsPageState extends State<UserPostsPage> {
     } on AuthRequiredException {
       if (!mounted) return;
       _rollback(post.id, wasLiked, beforeCount);
-      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+      _showMessage(context.strings.sessionExpired);
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       _rollback(post.id, wasLiked, beforeCount);
-      _showMessage(error.message);
+      _showMessage(context.localizeMessage(error.message));
     } finally {
       if (mounted) setState(() => _likePending.remove(post.id));
     }
@@ -160,9 +160,9 @@ class _UserPostsPageState extends State<UserPostsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       appBar: AppBar(
-        backgroundColor: AppColors.canvas,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
         title: Text(widget.title),
       ),
       body: _buildBody(),
@@ -185,13 +185,16 @@ class _UserPostsPageState extends State<UserPostsPage> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xxl),
-          child: Text(_error!, textAlign: TextAlign.center),
+          child: Text(
+            context.localizeMessage(_error!),
+            textAlign: TextAlign.center,
+          ),
         ),
       );
     }
 
     if (_posts.isEmpty) {
-      return const Center(child: Text('Belum ada postingan.'));
+      return Center(child: Text(context.strings.noPosts));
     }
 
     return ListView.separated(

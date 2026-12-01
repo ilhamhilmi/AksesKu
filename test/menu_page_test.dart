@@ -1,9 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:hci_flutter/core/config/app_preferences.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/menu/badge_guide_page.dart';
 import 'package:hci_flutter/features/menu/menu_page.dart';
+import 'package:hci_flutter/l10n/app_localizations.dart';
+import 'package:hci_flutter/l10n/l10n.dart';
 import 'package:hci_flutter/widgets/level_badge.dart';
 
 import 'fakes/fake_place_repository.dart';
@@ -12,15 +16,30 @@ Future<void> pumpMenu(
   WidgetTester tester,
   FakePlaceRepository repository, {
   int? totalLikes,
+  AppPreferences? preferences,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 
+  preferences ??= AppPreferences();
   await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.light,
-      home: MenuPage(repository: repository, totalLikes: totalLikes),
+    AppPreferencesScope(
+      preferences: preferences,
+      child: Builder(
+        builder: (context) {
+          final settings = AppPreferences.of(context)!;
+          return MaterialApp(
+            locale: Locale(settings.language),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: appLocalizationDelegates,
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: settings.dark ? ThemeMode.dark : ThemeMode.light,
+            home: MenuPage(repository: repository, totalLikes: totalLikes),
+          );
+        },
+      ),
     ),
   );
   await tester.pump();
@@ -30,8 +49,8 @@ void main() {
   testWidgets('menu menampilkan semua item', (tester) async {
     await pumpMenu(tester, FakePlaceRepository());
 
+    expect(find.widgetWithText(AppBar, 'Pengaturan'), findsOneWidget);
     for (final label in [
-      'Pengaturan',
       'Notifikasi',
       'Panduan Badge',
       'Aktivitas',
@@ -114,14 +133,30 @@ void main() {
     );
   });
 
-  testWidgets('mode gelap masih nonaktif', (tester) async {
-    await pumpMenu(tester, FakePlaceRepository());
+  testWidgets('mode gelap dan pilihan bahasa tersimpan di perangkat', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await SharedPreferences.getInstance();
+    final preferences = AppPreferences(store);
+    await pumpMenu(tester, FakePlaceRepository(), preferences: preferences);
+    await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Mode Gelap'));
+    await tester.pumpAndSettle();
     expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
-      isNull,
+      Theme.of(tester.element(find.byType(MenuPage))).brightness,
+      Brightness.dark,
     );
-    expect(find.text('Segera hadir'), findsOneWidget);
+    expect(AppPreferences(store).dark, isTrue);
+
+    await tester.tap(find.text('Bahasa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+    expect(AppPreferences(store).language, 'en');
+    expect(AppPreferences(store).voiceLanguage, 'id');
   });
 
   testWidgets('bahasa membuka sheet pilihan', (tester) async {

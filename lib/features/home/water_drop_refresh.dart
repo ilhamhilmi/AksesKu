@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 
 import '../../design_system/app_colors.dart';
+import '../../l10n/l10n.dart';
 
 const _maxWaveDepth = 83.0;
 
@@ -91,7 +92,7 @@ class _WaterDropRefreshState extends State<WaterDropRefresh>
           child: IgnorePointer(
             child: Semantics(
               liveRegion: refreshing,
-              label: refreshing ? 'Memperbarui beranda' : null,
+              label: refreshing ? context.strings.refreshingHome : null,
               child: CustomPaint(
                 painter: _WaterDropPainter(_pull),
                 child: AnimatedOpacity(

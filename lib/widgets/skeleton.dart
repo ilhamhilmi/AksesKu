@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../design_system/app_colors.dart';
 import '../design_system/app_tokens.dart';
+import '../l10n/l10n.dart';
 
 /// Placeholder statis: ukuran meniru konten tanpa menjadwalkan frame tambahan.
 class SkeletonBlock extends StatelessWidget {
@@ -10,14 +10,14 @@ class SkeletonBlock extends StatelessWidget {
     this.width,
     this.height,
     this.radius = AppRadius.pill,
-    this.color = AppColors.line,
+    this.color,
     this.label,
   });
 
   final double? width;
   final double? height;
   final double radius;
-  final Color color;
+  final Color? color;
   final String? label;
 
   static Widget imageFrame(
@@ -36,7 +36,7 @@ class SkeletonBlock extends StatelessWidget {
         height: height,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: color,
+            color: color ?? Theme.of(context).colorScheme.outlineVariant,
             borderRadius: BorderRadius.circular(radius),
           ),
         ),
@@ -88,9 +88,9 @@ class SkeletonRows extends StatelessWidget {
 }
 
 class PostSkeleton extends StatelessWidget {
-  const PostSkeleton({super.key, this.label = 'Memuat postingan'});
+  const PostSkeleton({super.key, this.label});
 
-  final String label;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +101,10 @@ class PostSkeleton extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.lg,
           children: [
-            SkeletonRows(label: label, count: 1),
+            SkeletonRows(
+              label: label ?? context.strings.loadingPosts,
+              count: 1,
+            ),
             const AspectRatio(
               aspectRatio: 4 / 3,
               child: SkeletonBlock(radius: AppRadius.input),

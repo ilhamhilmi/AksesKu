@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
@@ -6,6 +6,7 @@ import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
 import '../../widgets/skeleton.dart';
 import '../profile/user_posts_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Kotak masuk: like yang digabung per postingan dan upgrade badge.
 class NotificationsPage extends StatefulWidget {
@@ -87,10 +88,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       appBar: AppBar(
-        backgroundColor: AppColors.canvas,
-        title: const Text('Notifikasi'),
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+        title: Text(context.strings.notifications),
       ),
       body: _buildBody(),
     );
@@ -100,7 +101,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
     if (_loading) {
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.page),
-        children: const [SkeletonRows(label: 'Memuat notifikasi', count: 4)],
+        children: [
+          SkeletonRows(label: context.strings.loadingNotifications, count: 4),
+        ],
       );
     }
 
@@ -111,11 +114,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_error!, textAlign: TextAlign.center),
+              Text(
+                context.localizeMessage(_error!),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: AppSpacing.md),
               FilledButton.tonal(
                 onPressed: _load,
-                child: const Text('Coba lagi'),
+                child: Text(context.strings.retry),
               ),
             ],
           ),
@@ -124,7 +130,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
 
     if (_items.isEmpty) {
-      return const Center(child: Text('Belum ada notifikasi.'));
+      return Center(child: Text(context.strings.noNotifications));
     }
 
     return ListView.separated(
@@ -157,10 +163,21 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isBadge = item.type == MobileNotificationType.badge;
-    final description = isBadge ? item.badgeDescription : item.likeDescription;
+    final strings = context.strings;
+    final latest = item.actorNames.firstOrNull ?? strings.someone;
+    final remaining = item.likeTotal - 1;
+    final description = isBadge
+        ? switch (item.level) {
+            1 => strings.bronzeBadgeNotification,
+            2 => strings.silverBadgeNotification,
+            _ => strings.goldBadgeNotification,
+          }
+        : remaining <= 0
+        ? strings.likeNotification(latest)
+        : strings.likesNotification(latest, remaining.toString());
 
     return Material(
-      color: AppColors.surface,
+      color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: InkWell(
         onTap: onTap,
@@ -169,7 +186,9 @@ class _NotificationCard extends StatelessWidget {
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.line),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ),
           child: Row(
             children: [
@@ -216,6 +235,7 @@ class _AvatarStack extends StatelessWidget {
               left: 0,
               bottom: 0,
               child: _avatar(
+                context,
                 key: const ValueKey('notification-avatar-1'),
                 url: avatars.length > 1 ? avatars[1] : '',
                 name: names[1],
@@ -225,6 +245,7 @@ class _AvatarStack extends StatelessWidget {
             right: 0,
             top: 0,
             child: _avatar(
+              context,
               key: const ValueKey('notification-avatar-0'),
               url: avatars.isNotEmpty ? avatars.first : '',
               name: names.isEmpty ? '?' : names.first,
@@ -235,7 +256,8 @@ class _AvatarStack extends StatelessWidget {
     );
   }
 
-  Widget _avatar({
+  Widget _avatar(
+    BuildContext context, {
     required Key key,
     required String url,
     required String name,
@@ -261,7 +283,10 @@ class _AvatarStack extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.primary100,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.surface, width: 2),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.surface,
+          width: 2,
+        ),
       ),
       child: url.isEmpty
           ? fallback
@@ -282,9 +307,13 @@ class _Cover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const fallback = ColoredBox(
-      color: AppColors.surfaceMuted,
-      child: Icon(Icons.image_outlined, color: AppColors.inkMuted, size: 22),
+    final fallback = ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: Icon(
+        Icons.image_outlined,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        size: 22,
+      ),
     );
 
     return ClipRRect(

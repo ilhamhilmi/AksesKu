@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
 import '../../models/route.dart';
 
@@ -153,15 +154,24 @@ class OsrmClient {
             }
           }
 
+          final modifier = maneuver is Map
+              ? '${maneuver['modifier'] ?? ''}'
+              : '';
+          final exit = maneuver is Map ? maneuver['exit'] as int? : null;
+          final road = '${raw['name'] ?? ''}';
           steps.add(
             RouteStep(
               instruction: _describeStep(
                 type: type,
-                modifier: maneuver is Map
-                    ? '${maneuver['modifier'] ?? ''}'
-                    : '',
-                exit: maneuver is Map ? maneuver['exit'] as int? : null,
-                road: '${raw['name'] ?? ''}',
+                modifier: modifier,
+                exit: exit,
+                road: road,
+              ),
+              englishInstruction: _describeEnglishStep(
+                type,
+                modifier,
+                exit,
+                road,
               ),
               distanceMeters: distance,
               maneuver: type,
@@ -246,25 +256,66 @@ String _describeStep({
   }
 }
 
-/// Jarak dengan satuan meter/kilometer, gaya Indonesia.
-String formatRouteDistance(num meters) {
+String _describeEnglishStep(
+  String type,
+  String modifier,
+  int? exit,
+  String road,
+) {
+  final name = road.trim();
+  final target = name.isEmpty ? 'the unnamed road' : name;
+  final direction = modifier.contains('left')
+      ? 'left'
+      : modifier.contains('right')
+      ? 'right'
+      : '';
+  return switch (type) {
+    'depart' => name.isEmpty ? 'Start here.' : 'Start on $name.',
+    'arrive' => 'You have arrived.',
+    'turn' => 'Turn${direction.isEmpty ? '' : ' $direction'} onto $target.',
+    'new name' => 'Continue onto $target.',
+    'continue' =>
+      name.isEmpty ? 'Continue straight.' : 'Continue straight on $name.',
+    'merge' => 'Merge onto $target.',
+    'fork' =>
+      direction.isEmpty
+          ? 'Follow the path toward $target.'
+          : 'Keep $direction toward $target.',
+    'end of road' =>
+      direction.isEmpty
+          ? 'At the end of the road, continue onto $target.'
+          : 'At the end of the road, turn $direction onto $target.',
+    'roundabout' || 'rotary' =>
+      exit == null
+          ? 'Enter the roundabout and take the appropriate exit.'
+          : 'At the roundabout, take exit $exit.',
+    'on ramp' => 'Take the ramp onto $target.',
+    'off ramp' => 'Take the exit toward $target.',
+    _ => name.isEmpty ? 'Continue ahead.' : 'Continue along $name.',
+  };
+}
+
+/// Jarak dengan satuan meter/kilometer.
+String formatRouteDistance(num meters, {String language = 'id'}) {
   final value = meters.round();
-  if (value < 1000) return '${_formatNumber(value)} m';
+  final whole = NumberFormat.decimalPattern(language);
+  if (value < 1000) return '${whole.format(value)} m';
 
   final km = value / 1000;
   final text = km >= 10
-      ? _formatNumber(km.round())
-      : km.toStringAsFixed(1).replaceAll('.', ',');
+      ? whole.format(km.round())
+      : NumberFormat.decimalPatternDigits(
+          locale: language,
+          decimalDigits: 1,
+        ).format(km);
   return '$text km';
 }
 
 /// Estimasi waktu dalam menit; minimal 1 menit.
-String formatRouteDuration(num seconds) {
+String formatRouteDuration(num seconds, {String language = 'id'}) {
   final minutes = (seconds / 60).round().clamp(1, 1 << 30);
-  return '${_formatNumber(minutes)} menit';
+  final unit = language == 'en'
+      ? (minutes == 1 ? 'minute' : 'minutes')
+      : 'menit';
+  return '${NumberFormat.decimalPattern(language).format(minutes)} $unit';
 }
-
-String _formatNumber(int value) => value.toString().replaceAllMapped(
-  RegExp(r'\B(?=(\d{3})+(?!\d))'),
-  (_) => '.',
-);

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/profile_bootstrap.dart';
@@ -8,6 +8,7 @@ import '../../widgets/skeleton.dart';
 import 'auth_scaffold.dart';
 import 'auth_validators.dart';
 import 'register_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Halaman Masuk. Submit memakai Supabase Auth.
 class LoginPage extends StatefulWidget {
@@ -38,7 +39,7 @@ class _LoginPageState extends State<LoginPage> {
 
     FocusScope.of(context).unfocus();
     if (!Env.hasSupabaseConfig) {
-      _showMessage('Database belum dikonfigurasi.');
+      _showMessage(context.strings.databaseNotConfigured);
       return;
     }
 
@@ -57,7 +58,7 @@ class _LoginPageState extends State<LoginPage> {
       _showMessage(_authMessage(error));
     } catch (_) {
       if (!mounted) return;
-      _showMessage('Masuk belum berhasil. Periksa koneksi.');
+      _showMessage(context.strings.loginConnection);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -78,21 +79,21 @@ class _LoginPageState extends State<LoginPage> {
   String _authMessage(AuthException error) {
     final message = error.message.toLowerCase();
     if (message.contains('invalid login credentials')) {
-      return 'Email atau kata sandi salah.';
+      return context.strings.invalidCredentials;
     }
     if (message.contains('email not confirmed')) {
-      return 'Email belum dikonfirmasi. Cek kotak masuk.';
+      return context.strings.emailUnconfirmed;
     }
     if (message.contains('too many requests')) {
-      return 'Terlalu banyak percobaan. Coba lagi nanti.';
+      return context.strings.tooManyRequests;
     }
-    return 'Masuk belum berhasil. Coba lagi.';
+    return context.strings.loginFailed;
   }
 
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      footerLabel: 'Buat akun baru',
+      footerLabel: context.strings.createAccount,
       onFooterPressed: _openRegister,
       form: Form(
         key: _formKey,
@@ -106,11 +107,12 @@ class _LoginPageState extends State<LoginPage> {
                 textInputAction: TextInputAction.next,
                 autocorrect: false,
                 autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Email',
-                  hintText: 'emailkamu@email.com',
+                  hintText: context.strings.emailExample,
                 ),
-                validator: validateEmail,
+                validator: (value) =>
+                    context.validationMessage(validateEmail(value)),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
@@ -120,13 +122,13 @@ class _LoginPageState extends State<LoginPage> {
                 autofillHints: const [AutofillHints.password],
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
-                  labelText: 'Kata sandi',
+                  labelText: context.strings.password,
                   suffixIcon: IconButton(
                     onPressed: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
                     tooltip: _obscurePassword
-                        ? 'Tampilkan kata sandi'
-                        : 'Sembunyikan kata sandi',
+                        ? context.strings.showPassword
+                        : context.strings.hidePassword,
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_outlined
@@ -134,18 +136,19 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                 ),
-                validator: validatePassword,
+                validator: (value) =>
+                    context.validationMessage(validatePassword(value)),
               ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading
-                    ? const SkeletonBlock(
+                    ? SkeletonBlock(
                         width: 60,
                         height: 16,
-                        label: 'Sedang masuk',
+                        label: context.strings.loggingIn,
                       )
-                    : const Text('Masuk'),
+                    : Text(context.strings.signIn),
               ),
             ],
           ),

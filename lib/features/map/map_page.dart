@@ -1,12 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../core/location/location_service.dart';
+import '../../core/map/map_tile_theme.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/place_category.dart';
@@ -17,6 +18,7 @@ import '../../widgets/skeleton.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Biru titik pengguna, sama dengan halaman Navigasi.
 const _userBlue = Color(0xFF2563EB);
@@ -260,11 +262,11 @@ class _MapPageState extends State<MapPage> {
     } on AuthRequiredException {
       if (!mounted) return;
       _rollback(post.id, wasLiked, beforeCount);
-      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+      _showMessage(context.strings.sessionExpired);
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       _rollback(post.id, wasLiked, beforeCount);
-      _showMessage(error.message);
+      _showMessage(context.localizeMessage(error.message));
     } finally {
       if (mounted) setState(() => _likePending.remove(post.id));
     }
@@ -320,8 +322,9 @@ class _MapPageState extends State<MapPage> {
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Tutup postingan',
-      barrierColor: AppColors.ink.withValues(alpha: 0.45),
+      barrierLabel: context.strings.closePost,
+      barrierColor: Theme.of(context).colorScheme.onSurface
+          .withValues(alpha: 0.45),
       transitionDuration: const Duration(milliseconds: 200),
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
         return StatefulBuilder(
@@ -384,7 +387,11 @@ class _MapPageState extends State<MapPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_started) return const ColoredBox(color: AppColors.canvas);
+    if (!_started) {
+      return ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+      );
+    }
 
     final top = MediaQuery.paddingOf(context).top + AppSpacing.sm;
 
@@ -393,6 +400,7 @@ class _MapPageState extends State<MapPage> {
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
             initialCenter: _defaultCenter,
             initialZoom: 12,
             minZoom: 3,
@@ -412,6 +420,7 @@ class _MapPageState extends State<MapPage> {
           ),
           children: [
             TileLayer(
+              tileBuilder: themedMapTile,
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.example.hci_flutter',
               maxNativeZoom: 19,
@@ -429,9 +438,13 @@ class _MapPageState extends State<MapPage> {
                     child: Semantics(
                       button: true,
                       label: group.posts.length == 1
-                          ? 'Postingan ${group.posts.first.placeName}'
-                          : '${group.posts.length} postingan di '
-                                '${group.posts.first.placeName}',
+                          ? context.strings.mapPost(
+                              (group.posts.first.placeName).toString(),
+                            )
+                          : context.strings.mapCluster(
+                              (group.posts.length).toString(),
+                              (group.posts.first.placeName).toString(),
+                            ),
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => _openGroup(group),
@@ -466,7 +479,8 @@ class _MapPageState extends State<MapPage> {
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: AppColors.surface.withValues(alpha: 0.92),
+                        color: Theme.of(context).colorScheme.surface
+                            .withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Padding(
@@ -479,29 +493,37 @@ class _MapPageState extends State<MapPage> {
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 fontSize: 11,
-                                color: AppColors.inkMuted,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                         ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     if (_loading)
-                      const SkeletonBlock(
+                      SkeletonBlock(
                         width: 130,
                         height: 32,
-                        label: 'Memuat tempat',
+                        label: context.strings.loadingPlaces,
                       ),
                     if (_error != null)
-                      _MapPill(text: _error!, onRetry: _loadPosts),
+                      _MapPill(
+                        text: context.localizeMessage(_error!),
+                        onRetry: _loadPosts,
+                      ),
                     if (_locationError != null)
-                      _MapPill(text: _locationError!, onRetry: _startLocation),
+                      _MapPill(
+                        text: context.localizeMessage(_locationError!),
+                        onRetry: _startLocation,
+                      ),
                   ],
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               IconButton.filledTonal(
                 onPressed: _locate,
-                tooltip: 'Lokasi saya',
+                tooltip: context.strings.myLocation,
                 icon: const Icon(Icons.my_location_rounded),
               ),
             ],
@@ -589,13 +611,14 @@ class _PostGroupPopup extends StatelessWidget {
             top: 0,
             right: 0,
             child: Material(
-              color: AppColors.ink.withValues(alpha: 0.55),
+              color: Theme.of(context).colorScheme.onSurface
+                  .withValues(alpha: 0.55),
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: IconButton(
                 key: const ValueKey('map-popup-close'),
                 onPressed: onClose,
-                tooltip: 'Tutup',
+                tooltip: context.strings.close,
                 icon: const Icon(Icons.close_rounded, color: AppColors.white),
               ),
             ),
@@ -625,9 +648,11 @@ class _MapPill extends StatelessWidget {
           bottom: AppSpacing.xxs,
         ),
         decoration: BoxDecoration(
-          color: AppColors.surface.withValues(alpha: 0.94),
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: AppColors.line),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
           boxShadow: AppShadows.xs,
         ),
         child: Row(
@@ -637,7 +662,10 @@ class _MapPill extends StatelessWidget {
               child: Text(text, style: Theme.of(context).textTheme.bodySmall),
             ),
             if (onRetry != null)
-              TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+              TextButton(
+                onPressed: onRetry,
+                child: Text(context.strings.retry),
+              ),
           ],
         ),
       ),
@@ -682,7 +710,7 @@ class _PostPin extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
-                color: AppColors.ink,
+                color: Theme.of(context).colorScheme.onSurface,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
                 border: Border.all(color: AppColors.white, width: 1.5),
               ),

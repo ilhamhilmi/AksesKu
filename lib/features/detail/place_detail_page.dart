@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
@@ -6,6 +6,8 @@ import '../../design_system/app_tokens.dart';
 import '../../design_system/app_typography.dart';
 import '../../models/place_category.dart';
 import '../../models/post.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/delete_comment_dialog.dart';
 import '../../widgets/facility_badge.dart';
 import '../../widgets/level_badge.dart';
 import '../../widgets/poster_row.dart';
@@ -44,6 +46,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   final _commentController = TextEditingController();
   final _commentScrollController = ScrollController();
   final _comments = <PlaceComment>[];
+  final _deletingComments = <String>{};
   bool _loadingComments = false;
   bool _sendingComment = false;
   String? _commentError;
@@ -90,6 +93,25 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     }
   }
 
+  Future<void> _deleteComment(PlaceComment comment) async {
+    final repository = widget.repository;
+    if (repository?.currentUser?.id != comment.authorId ||
+        !_deletingComments.add(comment.id)) {
+      return;
+    }
+    setState(() {});
+    final deleted = await confirmAndDeleteComment(
+      context,
+      repository!,
+      comment.id,
+    );
+    if (!mounted) return;
+    setState(() {
+      _deletingComments.remove(comment.id);
+      if (deleted) _comments.removeWhere((item) => item.id == comment.id);
+    });
+  }
+
   @override
   void dispose() {
     _commentController.dispose();
@@ -131,11 +153,11 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     } on AuthRequiredException {
       if (!mounted) return;
       _rollbackLike(wasLiked, beforeCount);
-      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+      _showMessage(context.strings.sessionExpired);
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       _rollbackLike(wasLiked, beforeCount);
-      _showMessage(error.message);
+      _showMessage(context.localizeMessage(error.message));
     } finally {
       if (mounted) setState(() => _likeBusy = false);
     }
@@ -178,9 +200,9 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
         );
       });
     } on AuthRequiredException {
-      if (mounted) _showMessage('Sesi berakhir. Silakan masuk lagi.');
+      if (mounted) _showMessage(context.strings.sessionExpired);
     } on PlaceDataException catch (error) {
-      if (mounted) _showMessage(error.message);
+      if (mounted) _showMessage(context.localizeMessage(error.message));
     } finally {
       if (mounted) setState(() => _sendingComment = false);
     }
@@ -192,9 +214,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Laporan terkirim. Terima kasih.')),
-      );
+      ..showSnackBar(SnackBar(content: Text(context.strings.reportSent)));
   }
 
   @override
@@ -204,14 +224,14 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => Navigator.of(context).maybePop(),
-          tooltip: 'Kembali',
+          tooltip: context.strings.back,
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: const Text('Detail Tempat'),
+        title: Text(context.strings.placeDetails),
       ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -227,7 +247,9 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             avatarUrl: post.posterAvatarUrl,
             onTap: profileLink(context, widget.repository, post.posterId),
             name: post.posterName,
-            subtitle: 'Diposting ${_formatDate(post.postedAt)}',
+            subtitle: context.strings.postedOn(
+              context.dateLabel(post.postedAt),
+            ),
             posterLikeTotal: post.posterLikeTotal,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -240,8 +262,10 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           if (post.facilities.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xl),
             Text(
-              'FASILITAS DISABILITAS',
-              style: AppTypography.eyebrow.copyWith(color: AppColors.inkMuted),
+              context.strings.accessibilityHeading,
+              style: AppTypography.eyebrow.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             Wrap(
@@ -260,11 +284,15 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             children: [
               Expanded(
                 child: Tooltip(
-                  message: _liked ? 'Batalkan suka' : 'Suka',
+                  message: _liked
+                      ? context.strings.unlike
+                      : context.strings.like,
                   child: Semantics(
                     button: true,
                     selected: _liked,
-                    label: 'Suka, $_likeCount orang',
+                    label: context.strings.likedByPeople(
+                      (_likeCount).toString(),
+                    ),
                     excludeSemantics: true,
                     child: SizedBox(
                       height: 48,
@@ -273,15 +301,15 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
                           foregroundColor: _liked
-                              ? AppColors.primary700
-                              : AppColors.ink,
+                              ? theme.colorScheme.onPrimaryContainer
+                              : Theme.of(context).colorScheme.onSurface,
                           backgroundColor: _liked
-                              ? AppColors.primary50
-                              : AppColors.surface,
+                              ? theme.colorScheme.primaryContainer
+                              : Theme.of(context).colorScheme.surface,
                           side: BorderSide(
                             color: _liked
-                                ? AppColors.primary600
-                                : AppColors.line,
+                                ? theme.colorScheme.primary
+                                : Theme.of(context).colorScheme.outlineVariant,
                           ),
                         ),
                         icon: Icon(
@@ -304,8 +332,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                     onPressed: _report,
                     style: TextButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
-                      foregroundColor: AppColors.danger700,
-                      backgroundColor: AppColors.danger50,
+                      foregroundColor: theme.colorScheme.onErrorContainer,
+                      backgroundColor: theme.colorScheme.errorContainer,
                       shape: const RoundedRectangleBorder(
                         borderRadius: BorderRadius.all(
                           Radius.circular(AppRadius.button),
@@ -313,7 +341,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                       ),
                     ),
                     icon: const Icon(Icons.flag_outlined, size: 18),
-                    label: const Text('Laporkan'),
+                    label: Text(context.strings.report),
                   ),
                 ),
               ),
@@ -326,7 +354,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             child: FilledButton.icon(
               onPressed: () => openNavigationForPost(context, post),
               icon: const Icon(Icons.navigation_rounded, size: 20),
-              label: const Text('Navigasi ke tempat'),
+              label: Text(context.strings.navigateToPlace),
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -334,29 +362,36 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
-              Text('Komentar', style: theme.textTheme.titleMedium),
+              Text(
+                context.strings.comments,
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(width: AppSpacing.sm),
               Text(
                 '${_comments.length}',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.inkMuted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
           if (_loadingComments)
-            const SkeletonRows(label: 'Memuat komentar')
+            SkeletonRows(label: context.strings.loadingComments)
           else if (_commentError != null)
             TextButton(
               onPressed: _loadComments,
-              child: Text('$_commentError Coba lagi'),
+              child: Text(
+                context.strings.errorWithRetry(
+                  context.localizeMessage(_commentError!),
+                ),
+              ),
             )
           else if (_comments.isEmpty)
             Text(
-              'Belum ada komentar.',
+              context.strings.noCommentActivity,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.inkMuted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             )
           else
@@ -374,8 +409,17 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                   itemCount: _comments.length,
                   separatorBuilder: (context, index) =>
                       const SizedBox(height: AppSpacing.md),
-                  itemBuilder: (context, index) =>
-                      _CommentTile(comment: _comments[index]),
+                  itemBuilder: (context, index) {
+                    final comment = _comments[index];
+                    final owned =
+                        widget.repository?.currentUser?.id == comment.authorId;
+                    return _CommentTile(
+                      comment: comment,
+                      onDelete: owned && !_deletingComments.contains(comment.id)
+                          ? () => _deleteComment(comment)
+                          : null,
+                    );
+                  },
                 ),
               ),
             ),
@@ -391,8 +435,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                   maxLength: 500,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _sendComment(),
-                  decoration: const InputDecoration(
-                    hintText: 'Tulis komentar...',
+                  decoration: InputDecoration(
+                    hintText: context.strings.writeComment,
                     counterText: '',
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg,
@@ -406,7 +450,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                 width: 48,
                 height: 48,
                 child: Tooltip(
-                  message: 'Kirim komentar',
+                  message: context.strings.sendComment,
                   child: FilledButton(
                     onPressed:
                         widget.repository == null ||
@@ -425,10 +469,10 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                       ),
                     ),
                     child: _sendingComment
-                        ? const SkeletonBlock(
+                        ? SkeletonBlock(
                             width: 20,
                             height: 12,
-                            label: 'Mengirim komentar',
+                            label: context.strings.sendingComment,
                           )
                         : const Icon(Icons.send_rounded, size: 20),
                   ),
@@ -443,64 +487,75 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
 }
 
 class _CommentTile extends StatelessWidget {
-  const _CommentTile({required this.comment});
+  const _CommentTile({required this.comment, this.onDelete});
 
   final PlaceComment comment;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final avatarUrl = comment.avatarUrl?.trim();
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: AppColors.primary100,
-          foregroundImage: avatarUrl == null || avatarUrl.isEmpty
-              ? null
-              : NetworkImage(avatarUrl),
-          child: Text(
-            comment.author.characters.first,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: AppColors.primary800,
+    return InkWell(
+      onLongPress: onDelete,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: theme.colorScheme.primaryContainer,
+            foregroundImage: avatarUrl == null || avatarUrl.isEmpty
+                ? null
+                : NetworkImage(avatarUrl),
+            child: Text(
+              comment.author.characters.first,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onPrimaryContainer,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      comment.author,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        comment.author,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
+                      ),
                     ),
-                  ),
-                  if (comment.authorLikeTotal >= BadgeLevel.bronze.minimumLikes)
-                    LevelBadge(totalLikes: comment.authorLikeTotal, size: 16),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    _formatDate(comment.createdAt),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.inkMuted,
-                      fontSize: 12,
+                    if (comment.authorLikeTotal >=
+                        BadgeLevel.bronze.minimumLikes)
+                      LevelBadge(totalLikes: comment.authorLikeTotal, size: 16),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      context.dateLabel(comment.createdAt),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xxs),
-              Text(comment.text, style: theme.textTheme.bodySmall),
-            ],
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(comment.text, style: theme.textTheme.bodySmall),
+              ],
+            ),
           ),
-        ),
-      ],
+          if (onDelete != null)
+            IconButton(
+              tooltip: context.strings.deleteComment,
+              onPressed: onDelete,
+              icon: const Icon(Icons.more_vert),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -527,7 +582,7 @@ class _CategoryPill extends StatelessWidget {
           Icon(category.icon, size: 14, color: AppColors.inkInverse),
           const SizedBox(width: AppSpacing.xs),
           Text(
-            category.label,
+            context.categoryLabel(category),
             style: Theme.of(context).textTheme.labelMedium
                 ?.copyWith(color: AppColors.inkInverse, fontSize: 12),
           ),
@@ -587,9 +642,11 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
               itemBuilder: (context, index) {
                 return Semantics(
                   image: true,
-                  label:
-                      'Foto ${index + 1} dari ${photos.length}, '
-                      '${post.placeName}',
+                  label: context.strings.photoIndex(
+                    (index + 1).toString(),
+                    (photos.length).toString(),
+                    (post.placeName).toString(),
+                  ),
                   child: photos[index].isEmpty
                       ? _placeholder()
                       : Image.network(
@@ -611,7 +668,7 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
                 child: Center(
                   child: _CarouselButton(
                     icon: Icons.chevron_left_rounded,
-                    label: 'Foto sebelumnya',
+                    label: context.strings.previousPhoto,
                     onPressed: _index > 0 ? () => _goTo(_index - 1) : null,
                   ),
                 ),
@@ -623,7 +680,7 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
                 child: Center(
                   child: _CarouselButton(
                     icon: Icons.chevron_right_rounded,
-                    label: 'Foto berikutnya',
+                    label: context.strings.nextPhoto,
                     onPressed: _index < photos.length - 1
                         ? () => _goTo(_index + 1)
                         : null,
@@ -639,7 +696,8 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
                     vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.ink.withValues(alpha: 0.62),
+                    color: Theme.of(context).colorScheme.onSurface
+                        .withValues(alpha: 0.62),
                     borderRadius: BorderRadius.circular(AppRadius.pill),
                   ),
                   child: Text(
@@ -705,7 +763,8 @@ class _CarouselButton extends StatelessWidget {
         enabled: enabled,
         label: label,
         child: Material(
-          color: AppColors.ink.withValues(alpha: enabled ? 0.55 : 0.18),
+          color: Theme.of(context).colorScheme.onSurface
+              .withValues(alpha: enabled ? 0.55 : 0.18),
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -727,21 +786,3 @@ class _CarouselButton extends StatelessWidget {
     );
   }
 }
-
-const _monthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-];
-
-String _formatDate(DateTime date) =>
-    '${date.day} ${_monthNames[date.month - 1]} ${date.year}';

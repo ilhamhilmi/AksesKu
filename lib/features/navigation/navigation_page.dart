@@ -2,19 +2,22 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/config/app_preferences.dart';
 import '../../core/location/heading_service.dart';
 import '../../core/location/location_service.dart';
 import '../../core/map/geo.dart';
+import '../../core/map/map_tile_theme.dart';
 import '../../core/map/osrm_client.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
+import '../../l10n/l10n.dart';
 import '../../models/place_category.dart';
 import '../../models/route.dart';
 import '../../widgets/skeleton.dart';
@@ -22,6 +25,21 @@ import 'route_notice_dialog.dart';
 
 /// Warna garis rute, sama dengan web Rangkul.
 const _routeBlue = Color(0xFF2563EB);
+const _fullPanelRatio = 0.98;
+
+({Color background, Color foreground, Color border}) _warningColors(
+  ThemeData theme,
+) => theme.brightness == Brightness.dark
+    ? (
+        background: const Color(0xFF392B14),
+        foreground: const Color(0xFFFFDA91),
+        border: const Color(0xFFAA8749),
+      )
+    : (
+        background: AppColors.warning50,
+        foreground: AppColors.warning700,
+        border: AppColors.warning600,
+      );
 
 /// Halaman navigasi live: peta rute OSRM dari lokasi perangkat ke tujuan.
 ///
@@ -93,6 +111,7 @@ class _NavigationPageState extends State<NavigationPage>
 
   bool _followUser = true;
   bool _voice = false;
+  bool _voiceBusy = false;
   String? _announcedStep;
   bool _mapReady = false;
 
@@ -186,9 +205,7 @@ class _NavigationPageState extends State<NavigationPage>
           if (!mounted) return;
           setState(() {
             _locating = false;
-            _locationError =
-                'Lokasi perangkat belum tersedia. Pastikan GPS atau layanan '
-                'lokasi menyala dan kamu berada di area dengan sinyal.';
+            _locationError = 'Lokasi perangkat belum tersedia. Pastikan GPS atau layanan lokasi menyala dan kamu berada di area dengan sinyal.';
           });
         },
       );
@@ -196,9 +213,7 @@ class _NavigationPageState extends State<NavigationPage>
       if (!mounted) return;
       setState(() {
         _locating = false;
-        _locationError =
-            'Lokasi perangkat tidak dapat dibaca. Coba lagi di area dengan '
-            'sinyal yang lebih baik.';
+        _locationError = 'Lokasi perangkat tidak dapat dibaca. Coba lagi di area dengan sinyal yang lebih baik.';
       });
       return;
     }
@@ -208,9 +223,7 @@ class _NavigationPageState extends State<NavigationPage>
       if (!mounted || _origin != null) return;
       setState(() {
         _locating = false;
-        _locationError =
-            'Membaca lokasi terlalu lama. Coba lagi di area dengan sinyal '
-            'yang lebih baik.';
+        _locationError = 'Membaca lokasi terlalu lama. Coba lagi di area dengan sinyal yang lebih baik.';
       });
     });
   }
@@ -547,16 +560,29 @@ class _NavigationPageState extends State<NavigationPage>
 
   // ---------------------------------------------------------------- suara
 
-  Future<void> _toggleVoice() async {
-    if (_voice) {
-      await _tts?.stop();
-      if (mounted) setState(() => _voice = false);
-      return;
-    }
+  String get _voiceLanguage =>
+      AppPreferences.of(context)?.voiceLanguage ?? 'id';
 
+  Future<void> _updateVoice({String? language}) async {
+    if (_voiceBusy || language == _voiceLanguage) return;
+    final preferences = AppPreferences.of(context);
+    final wasEnabled = _voice;
+    final enable = language == null ? !wasEnabled : wasEnabled;
+    setState(() {
+      _voiceBusy = true;
+      _voice = false;
+    });
     try {
+      if (language != null) await preferences?.setVoiceLanguage(language);
+      if (wasEnabled) await _tts?.stop();
+      if (!enable || !mounted) return;
       final tts = _tts ??= FlutterTts();
-      await tts.setLanguage('id-ID');
+      final locale = (language ?? _voiceLanguage) == 'en' ? 'en-US' : 'id-ID';
+      if (await tts.isLanguageAvailable(locale) != true) {
+        if (mounted) _showMessage(context.strings.voiceUnavailable);
+        return;
+      }
+      await tts.setLanguage(locale);
       await tts.setSpeechRate(0.45);
       await tts.setVolume(1);
       if (!mounted) return;
@@ -567,7 +593,9 @@ class _NavigationPageState extends State<NavigationPage>
       _syncVoice();
     } catch (_) {
       if (!mounted) return;
-      _showMessage('Panduan suara belum tersedia di perangkat ini.');
+      _showMessage(context.strings.voiceUnavailable);
+    } finally {
+      if (mounted) setState(() => _voiceBusy = false);
     }
   }
 
@@ -576,14 +604,16 @@ class _NavigationPageState extends State<NavigationPage>
     final progress = _progress;
     final step = progress?.activeStep;
     if (progress == null || step == null) return;
-    final key = '${progress.activeStepIndex}:${step.instruction}';
+    final language = _voiceLanguage;
+    final instruction = step.instructionFor(language);
+    final key = '${progress.activeStepIndex}:$language:$instruction';
     if (_announcedStep == key) return;
 
     _announcedStep = key;
-    unawaited(_tts?.speak(step.instruction) ?? Future<void>.value());
+    unawaited(_tts?.speak(instruction) ?? Future<void>.value());
     SemanticsService.sendAnnouncement(
       View.of(context),
-      step.instruction,
+      step.instructionFor(context.strings.localeName),
       TextDirection.ltr,
     );
   }
@@ -599,23 +629,24 @@ class _NavigationPageState extends State<NavigationPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       appBar: AppBar(
         leading: IconButton(
           onPressed: () => Navigator.of(context).maybePop(),
-          tooltip: 'Kembali',
+          tooltip: context.strings.back,
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Navigasi'),
+            Text(context.strings.navigation),
             Text(
               widget.destination.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.inkMuted),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -633,7 +664,7 @@ class _NavigationPageState extends State<NavigationPage>
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: _buildPanel(constraints.maxHeight * 0.9),
+                child: _buildPanel(constraints.maxHeight * _fullPanelRatio),
               ),
             ],
           );
@@ -652,6 +683,7 @@ class _NavigationPageState extends State<NavigationPage>
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
+            backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
             initialCenter: LatLng(destination.latitude, destination.longitude),
             initialZoom: 16,
             minZoom: 3,
@@ -673,6 +705,7 @@ class _NavigationPageState extends State<NavigationPage>
           ),
           children: [
             TileLayer(
+              tileBuilder: themedMapTile,
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.example.hci_flutter',
               maxNativeZoom: 19,
@@ -720,7 +753,9 @@ class _NavigationPageState extends State<NavigationPage>
                   width: 48,
                   height: 48,
                   child: Semantics(
-                    label: 'Lokasi tujuan, ${widget.destination.label}',
+                    label: context.strings.destinationLocation(
+                      widget.destination.label,
+                    ),
                     child: _DestinationPin(category: widget.category),
                   ),
                 ),
@@ -730,7 +765,7 @@ class _NavigationPageState extends State<NavigationPage>
                     width: 44,
                     height: 44,
                     child: Semantics(
-                      label: 'Lokasi Anda',
+                      label: context.strings.userLocation,
                       child: _UserDot(heading: _headingNotifier),
                     ),
                   ),
@@ -778,14 +813,26 @@ class _NavigationPageState extends State<NavigationPage>
     _fullHeight = maxHeight;
 
     final remainingLabel = progress != null
-        ? formatRouteDistance(progress.remainingMeters)
+        ? formatRouteDistance(
+            progress.remainingMeters,
+            language: context.strings.localeName,
+          )
         : route != null
-        ? formatRouteDistance(route.distanceMeters)
+        ? formatRouteDistance(
+            route.distanceMeters,
+            language: context.strings.localeName,
+          )
         : '—';
     final durationLabel = progress != null
-        ? formatRouteDuration(progress.remainingSeconds)
+        ? formatRouteDuration(
+            progress.remainingSeconds,
+            language: context.strings.localeName,
+          )
         : route != null
-        ? formatRouteDuration(route.durationSeconds)
+        ? formatRouteDuration(
+            route.durationSeconds,
+            language: context.strings.localeName,
+          )
         : '—';
 
     _scheduleSummaryMeasure();
@@ -796,8 +843,8 @@ class _NavigationPageState extends State<NavigationPage>
       curve: Curves.easeOutCubic,
       height: _sheetHeight,
       clipBehavior: Clip.antiAlias,
-      decoration: const BoxDecoration(
-        color: AppColors.canvas,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.sheet),
         ),
@@ -860,7 +907,10 @@ class _NavigationPageState extends State<NavigationPage>
   double get _sheetHeight =>
       _draggingSheet ? _dragHeight : _anchorHeight(_anchor);
 
-  bool get _sheetScrollable => !_draggingSheet && _anchor == _SheetAnchor.full;
+  bool get _sheetScrollable =>
+      !_draggingSheet &&
+      (_anchor == _SheetAnchor.full ||
+          (_anchor == _SheetAnchor.compact && _compactHeight >= _fullHeight));
 
   /// Bagian ringkas (statistik, warning, switch suara) tampil setelah panel
   /// naik dari peek. Tetap menempati ruang supaya tinggi anchor stabil.
@@ -871,7 +921,9 @@ class _NavigationPageState extends State<NavigationPage>
   bool get _showSteps => _draggingSheet || _anchor == _SheetAnchor.full;
 
   double _anchorHeight(_SheetAnchor anchor) {
-    final full = _fullHeight > 0 ? _fullHeight : _mapViewportHeight * 0.9;
+    final full = _fullHeight > 0
+        ? _fullHeight
+        : _mapViewportHeight * _fullPanelRatio;
     final peek = _peekHeight > 0 ? _peekHeight : full * 0.34;
     final compact = _compactHeight > 0 ? _compactHeight : full * 0.5;
 
@@ -973,15 +1025,17 @@ class _NavigationPageState extends State<NavigationPage>
                 children: [
                   Expanded(
                     child: Text(
-                      'Navigasi live',
+                      context.strings.liveNavigation,
                       style: theme.textTheme.titleLarge,
                     ),
                   ),
                   if (_accuracyMeters != null && _origin != null)
                     Text(
-                      'Akurasi ±${_accuracyMeters!.round()} m',
+                      context.strings.locationAccuracy(
+                        (_accuracyMeters!.round()).toString(),
+                      ),
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.inkMuted,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                 ],
@@ -1012,7 +1066,7 @@ class _NavigationPageState extends State<NavigationPage>
                     Expanded(
                       child: _StatTile(
                         icon: Icons.route_rounded,
-                        label: 'Jarak tersisa',
+                        label: context.strings.remainingDistance,
                         value: progress != null || route != null
                             ? remainingLabel
                             : '—',
@@ -1022,7 +1076,7 @@ class _NavigationPageState extends State<NavigationPage>
                     Expanded(
                       child: _StatTile(
                         icon: Icons.schedule_rounded,
-                        label: 'Estimasi',
+                        label: context.strings.estimatedTime,
                         value: progress != null || route != null
                             ? durationLabel
                             : '—',
@@ -1033,16 +1087,16 @@ class _NavigationPageState extends State<NavigationPage>
 
                 if (_locationError != null && _origin != null) ...[
                   const SizedBox(height: AppSpacing.md),
-                  _WarningCard(message: _locationError!),
+                  _WarningCard(
+                    message: context.localizeMessage(_locationError!),
+                  ),
                 ],
 
                 if (_routeStatus == _RouteStatus.error) ...[
                   const SizedBox(height: AppSpacing.md),
                   _WarningCard(
-                    message:
-                        'Rute gagal dihitung. Periksa koneksi internet, lalu coba '
-                        'lagi.',
-                    actionLabel: 'Hitung ulang rute',
+                    message: context.strings.routeFailed,
+                    actionLabel: context.strings.recalculateRoute,
                     onAction: () {
                       _lastRouteOrigin = null;
                       final origin = _origin;
@@ -1054,10 +1108,9 @@ class _NavigationPageState extends State<NavigationPage>
                 if (_tileWarning) ...[
                   const SizedBox(height: AppSpacing.md),
                   _WarningCard(
-                    message:
-                        'Peta tidak dapat memuat gambar jalan. Petunjuk arah teks '
-                        'tetap bisa dipakai. Koordinat tujuan: '
-                        '${widget.destination.coordinate.label}.',
+                    message: context.strings.mapNotLoading(
+                      widget.destination.coordinate.label,
+                    ),
                   ),
                 ],
 
@@ -1067,23 +1120,53 @@ class _NavigationPageState extends State<NavigationPage>
                   child: SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     value: _voice,
-                    onChanged: (_) => unawaited(_toggleVoice()),
+                    onChanged: _voiceBusy
+                        ? null
+                        : (_) => unawaited(_updateVoice()),
                     secondary: Icon(
                       _voice
                           ? Icons.volume_up_rounded
                           : Icons.volume_off_rounded,
-                      color: AppColors.primary700,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                     title: Text(
-                      'Panduan suara',
+                      context.strings.voiceGuidance,
                       style: theme.textTheme.titleSmall,
                     ),
                     subtitle: Text(
-                      'Langkah baru dibacakan otomatis.',
+                      context.strings.voiceGuidanceHint,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppColors.inkMuted,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
+                  ),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.translate_rounded),
+                  title: Text(
+                    context.strings.voiceLanguage,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  trailing: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(
+                        value: 'id',
+                        label: Text('ID', semanticsLabel: 'Bahasa Indonesia'),
+                      ),
+                      ButtonSegment(
+                        value: 'en',
+                        label: Text('EN', semanticsLabel: 'English'),
+                      ),
+                    ],
+                    selected: {_voiceLanguage},
+                    onSelectionChanged:
+                        _voiceBusy || AppPreferences.of(context) == null
+                        ? null
+                        : (selection) => unawaited(
+                            _updateVoice(language: selection.single),
+                          ),
                   ),
                 ),
               ],
@@ -1103,7 +1186,7 @@ class _NavigationPageState extends State<NavigationPage>
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Petunjuk arah', style: theme.textTheme.titleMedium),
+        Text(context.strings.directions, style: theme.textTheme.titleMedium),
         const SizedBox(height: AppSpacing.sm),
 
         if (route != null && route.steps.isNotEmpty)
@@ -1119,19 +1202,18 @@ class _NavigationPageState extends State<NavigationPage>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             child: Text(
-              'Petunjuk arah muncul setelah lokasi perangkat terbaca dan '
-              'rute berhasil dihitung.',
+              context.strings.directionsPending,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.inkMuted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),
 
         const SizedBox(height: AppSpacing.lg),
         Text(
-          'Peta © OpenStreetMap contributors · rute OSRM',
+          context.strings.navigationAttribution,
           style: theme.textTheme.labelSmall?.copyWith(
-            color: AppColors.inkMuted,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             letterSpacing: 0,
           ),
         ),
@@ -1141,15 +1223,15 @@ class _NavigationPageState extends State<NavigationPage>
 
   Widget _buildHandle() {
     final label = switch (_anchor) {
-      _SheetAnchor.peek => 'Tampilkan ringkasan navigasi',
-      _SheetAnchor.compact => 'Tampilkan petunjuk arah',
-      _SheetAnchor.full => 'Sembunyikan petunjuk arah',
+      _SheetAnchor.peek => context.strings.showNavigationSummary,
+      _SheetAnchor.compact => context.strings.showDirections,
+      _SheetAnchor.full => context.strings.hideDirections,
     };
 
     return Semantics(
       button: true,
       label: label,
-      hint: 'Geser panel ke atas atau ke bawah, atau ketuk untuk pindah',
+      hint: context.strings.navigationSheetHint,
       child: GestureDetector(
         key: const ValueKey('navigation-sheet-handle'),
         behavior: HitTestBehavior.opaque,
@@ -1165,7 +1247,7 @@ class _NavigationPageState extends State<NavigationPage>
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.line,
+                color: Theme.of(context).colorScheme.outlineVariant,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
               ),
             ),
@@ -1211,12 +1293,13 @@ class _NavigationPageState extends State<NavigationPage>
   }
 
   Widget _buildLocationError(ThemeData theme) {
+    final warning = _warningColors(theme);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.warning50,
+        color: warning.background,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.warning600),
+        border: Border.all(color: warning.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,17 +1307,17 @@ class _NavigationPageState extends State<NavigationPage>
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.location_off_rounded,
                 size: 20,
-                color: AppColors.warning700,
+                color: warning.foreground,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  _locationError!,
+                  context.localizeMessage(_locationError!),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.warning700,
+                    color: warning.foreground,
                   ),
                 ),
               ),
@@ -1249,20 +1332,21 @@ class _NavigationPageState extends State<NavigationPage>
                 onPressed: () => unawaited(_startLocation()),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 48),
-                  foregroundColor: AppColors.warning700,
-                  side: const BorderSide(color: AppColors.warning600),
+                  foregroundColor: warning.foreground,
+                  backgroundColor: warning.background,
+                  side: BorderSide(color: warning.border),
                 ),
                 icon: const Icon(Icons.my_location_rounded, size: 18),
-                label: const Text('Coba baca lokasi lagi'),
+                label: Text(context.strings.retryLocation),
               ),
               TextButton.icon(
                 onPressed: () => unawaited(_location.openAppSettings()),
                 style: TextButton.styleFrom(
                   minimumSize: const Size(0, 48),
-                  foregroundColor: AppColors.warning700,
+                  foregroundColor: warning.foreground,
                 ),
                 icon: const Icon(Icons.settings_outlined, size: 18),
-                label: const Text('Buka pengaturan'),
+                label: Text(context.strings.openSettings),
               ),
             ],
           ),
@@ -1305,16 +1389,21 @@ class _NavigationPageState extends State<NavigationPage>
                     children: [
                       Text(
                         progress!.distanceToNextManeuver < 15
-                            ? 'Sekarang'
-                            : '${formatRouteDistance(progress.distanceToNextManeuver)} lagi',
+                            ? context.strings.now
+                            : context.strings.distanceAway(
+                                (formatRouteDistance(
+                                  progress.distanceToNextManeuver,
+                                  language: context.strings.localeName,
+                                )).toString(),
+                              ),
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: _routeBlue,
+                          color: theme.colorScheme.primary,
                           letterSpacing: 0.6,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xxs),
                       Text(
-                        step.instruction,
+                        step.instructionFor(context.strings.localeName),
                         style: theme.textTheme.titleMedium,
                       ),
                     ],
@@ -1329,13 +1418,14 @@ class _NavigationPageState extends State<NavigationPage>
                       Expanded(
                         child: Text(
                           _locating
-                              ? 'Meminta lokasi perangkat…'
+                              ? context.strings.requestingLocation
                               : _routeStatus == _RouteStatus.loading
-                              ? 'Menghitung rute…'
-                              : 'Petunjuk arah akan muncul setelah rute '
-                                    'berhasil dihitung.',
+                              ? context.strings.calculatingRoute
+                              : context.strings.upcomingDirections,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: AppColors.inkMuted,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -1384,7 +1474,7 @@ class _StatusChip extends StatelessWidget {
     final color = live
         ? AppColors.success600
         : failed
-        ? AppColors.danger600
+        ? Theme.of(context).colorScheme.error
         : AppColors.warning600;
 
     return Container(
@@ -1393,7 +1483,7 @@ class _StatusChip extends StatelessWidget {
         vertical: AppSpacing.xs + 2,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: 0.95),
+        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(color: color.withValues(alpha: 0.4)),
         boxShadow: AppShadows.xs,
@@ -1409,12 +1499,12 @@ class _StatusChip extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs + 2),
           Text(
             live
-                ? 'Lokasi live'
+                ? context.strings.liveLocation
                 : failed
-                ? 'Lokasi tidak aktif'
+                ? context.strings.locationInactive
                 : locating
-                ? 'Mencari lokasi…'
-                : 'Lokasi belum aktif',
+                ? context.strings.lookingForLocation
+                : context.strings.locationNotActiveYet,
             style: Theme.of(context).textTheme.labelMedium
                 ?.copyWith(color: color, fontSize: 12),
           ),
@@ -1433,9 +1523,9 @@ class _FollowButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Ikuti lokasi saya',
+      label: context.strings.followMyLocation,
       child: Material(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         elevation: 2,
         borderRadius: BorderRadius.circular(AppRadius.pill),
         child: InkWell(
@@ -1447,16 +1537,18 @@ class _FollowButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.my_location_rounded,
                   size: 18,
-                  color: AppColors.primary700,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: AppSpacing.xs + 2),
                 Text(
-                  'Ikuti lokasi',
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(color: AppColors.primary700, fontSize: 13),
+                  context.strings.followLocation,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -1480,15 +1572,17 @@ class _CompassButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = headingUp ? AppColors.primary700 : AppColors.inkMuted;
+    final color = headingUp
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Semantics(
       button: true,
       label: headingUp
-          ? 'Mode arah jalan aktif. Ketuk untuk mode utara.'
-          : 'Mode utara aktif. Ketuk untuk mengikuti arah jalan.',
+          ? context.strings.headingModeActive
+          : context.strings.northModeActive,
       child: Material(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         elevation: 2,
         shape: const CircleBorder(),
         child: InkWell(
@@ -1520,7 +1614,8 @@ class _DestinationPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = category?.strongColor ?? AppColors.primary700;
+    final accent =
+        category?.strongColor ?? Theme.of(context).colorScheme.primary;
 
     return Container(
       decoration: BoxDecoration(
@@ -1619,22 +1714,26 @@ class _StatTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: AppColors.primary700),
+              Icon(
+                icon,
+                size: 16,
+                color: Theme.of(context).colorScheme.primary,
+              ),
               const SizedBox(width: AppSpacing.xs + 2),
               Expanded(
                 child: Text(
                   label,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: AppColors.inkMuted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     letterSpacing: 0,
                   ),
                 ),
@@ -1659,13 +1758,14 @@ class _WarningCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final warning = _warningColors(theme);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.warning50,
+        color: warning.background,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.warning600),
+        border: Border.all(color: warning.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1673,17 +1773,17 @@ class _WarningCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.warning_amber_rounded,
                 size: 20,
-                color: AppColors.warning700,
+                color: warning.foreground,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   message,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.warning700,
+                    color: warning.foreground,
                   ),
                 ),
               ),
@@ -1695,8 +1795,9 @@ class _WarningCard extends StatelessWidget {
               onPressed: onAction,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 48),
-                foregroundColor: AppColors.warning700,
-                side: const BorderSide(color: AppColors.warning600),
+                foregroundColor: warning.foreground,
+                backgroundColor: warning.background,
+                side: BorderSide(color: warning.border),
               ),
               child: Text(actionLabel!),
             ),
@@ -1751,9 +1852,13 @@ class _StepTile extends StatelessWidget {
                   ? _routeBlue
                   : done
                   ? AppColors.success50
-                  : AppColors.surface,
+                  : Theme.of(context).colorScheme.surface,
               shape: BoxShape.circle,
-              border: active || done ? null : Border.all(color: AppColors.line),
+              border: active || done
+                  ? null
+                  : Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
             ),
             child: done
                 ? const Icon(
@@ -1764,7 +1869,9 @@ class _StepTile extends StatelessWidget {
                 : Text(
                     '${index + 1}',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: active ? AppColors.white : AppColors.inkMuted,
+                      color: active
+                          ? AppColors.white
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 12,
                       letterSpacing: 0,
                     ),
@@ -1776,9 +1883,11 @@ class _StepTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  step.instruction,
+                  step.instructionFor(context.strings.localeName),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: done ? AppColors.inkMuted : AppColors.ink,
+                    color: done
+                        ? Theme.of(context).colorScheme.onSurfaceVariant
+                        : Theme.of(context).colorScheme.onSurface,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                     decoration: done ? TextDecoration.lineThrough : null,
                   ),
@@ -1788,8 +1897,13 @@ class _StepTile extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       distanceToNext! < 15
-                          ? 'Lakukan sekarang'
-                          : '${formatRouteDistance(distanceToNext!)} lagi',
+                          ? context.strings.actNow
+                          : context.strings.distanceAway(
+                              (formatRouteDistance(
+                                distanceToNext!,
+                                language: context.strings.localeName,
+                              )).toString(),
+                            ),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: _routeBlue,
                         letterSpacing: 0,

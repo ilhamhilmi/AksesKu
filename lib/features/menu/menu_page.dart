@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../core/config/app_preferences.dart';
 import '../../core/data/place_repository.dart';
-import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
+import '../../l10n/l10n.dart';
 import '../../widgets/level_badge.dart';
+import '../activity/activity_page.dart';
 import '../notifications/notifications_page.dart';
 import 'badge_guide_page.dart';
 
@@ -18,10 +20,12 @@ class MenuPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final user = repository?.currentUser;
+    final preferences = AppPreferences.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
+      appBar: AppBar(title: Text(context.strings.settings)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.page,
@@ -35,14 +39,14 @@ class MenuPage extends StatelessWidget {
               children: [
                 CircleAvatar(
                   radius: 26,
-                  backgroundColor: AppColors.primary100,
+                  backgroundColor: scheme.primaryContainer,
                   foregroundImage: user.avatarUrl?.isNotEmpty == true
                       ? NetworkImage(user.avatarUrl!)
                       : null,
                   child: Text(
                     user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
                     style: theme.textTheme.titleMedium?.copyWith(
-                      color: AppColors.primary700,
+                      color: scheme.onPrimaryContainer,
                     ),
                   ),
                 ),
@@ -60,7 +64,9 @@ class MenuPage extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: AppColors.inkMuted,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -73,12 +79,15 @@ class MenuPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.lg),
-            const Divider(height: 1, color: AppColors.line),
+            Divider(
+              height: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
           ],
           _item(
             context,
             icon: Icons.notifications_outlined,
-            label: 'Notifikasi',
+            label: context.strings.notifications,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => NotificationsPage(repository: repository),
@@ -88,7 +97,7 @@ class MenuPage extends StatelessWidget {
           _item(
             context,
             icon: Icons.workspace_premium_outlined,
-            label: 'Panduan Badge',
+            label: context.strings.badgeGuide,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => BadgeGuidePage(totalLikes: totalLikes),
@@ -98,40 +107,49 @@ class MenuPage extends StatelessWidget {
           _item(
             context,
             icon: Icons.history_rounded,
-            label: 'Aktivitas',
-            onTap: () => _soon(context, 'Aktivitas'),
+            label: context.strings.activity,
+            onTap: () {
+              final repository = this.repository;
+              if (repository == null || user == null) return;
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ActivityPage(repository: repository),
+                ),
+              );
+            },
           ),
           _item(
             context,
             icon: Icons.verified_user_outlined,
-            label: 'Perizinan Aplikasi',
+            label: context.strings.appPermissions,
             onTap: openAppSettings,
           ),
           _item(
             context,
             icon: Icons.language_rounded,
-            label: 'Bahasa',
-            onTap: () => _languageSheet(context),
+            label: context.strings.language,
+            onTap: () {
+              if (preferences != null) _languageSheet(context, preferences);
+            },
           ),
-          const SwitchListTile(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            secondary: Icon(Icons.dark_mode_outlined),
-            title: Text('Mode Gelap'),
-            subtitle: Text('Segera hadir'),
-            value: false,
-            onChanged: null,
+            secondary: const Icon(Icons.dark_mode_outlined),
+            title: Text(context.strings.darkMode),
+            value: preferences?.dark ?? false,
+            onChanged: preferences?.setDark,
           ),
           _item(
             context,
             icon: Icons.info_outline_rounded,
-            label: 'Tentang',
+            label: context.strings.about,
             onTap: () => _about(context),
           ),
           _item(
             context,
             icon: Icons.logout_rounded,
-            label: 'Keluar',
-            color: AppColors.danger600,
+            label: context.strings.signOut,
+            color: Theme.of(context).colorScheme.error,
             onTap: () => _confirmLogout(context),
           ),
         ],
@@ -151,45 +169,50 @@ class MenuPage extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text(label, style: color == null ? null : TextStyle(color: color)),
       trailing: color == null
-          ? const Icon(Icons.chevron_right_rounded, color: AppColors.inkMuted)
+          ? Icon(
+              Icons.chevron_right_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            )
           : null,
       onTap: onTap,
     );
   }
 
-  void _soon(BuildContext context, String label) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$label segera hadir.')));
-  }
-
-  void _languageSheet(BuildContext context) {
-    showModalBottomSheet<void>(
+  Future<void> _languageSheet(
+    BuildContext context,
+    AppPreferences preferences,
+  ) async {
+    final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      builder: (context) => const SafeArea(
+      builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ListTile(
-              leading: Icon(Icons.check_rounded, color: AppColors.primary700),
-              title: Text('Bahasa Indonesia'),
-              subtitle: Text('Aktif'),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.page,
-                0,
-                AppSpacing.page,
-                AppSpacing.lg,
+            for (final entry in const {
+              'id': 'Bahasa Indonesia',
+              'en': 'English',
+            }.entries)
+              ListTile(
+                leading: Icon(
+                  preferences.language == entry.key
+                      ? Icons.check_rounded
+                      : Icons.language_rounded,
+                ),
+                title: Text(entry.value),
+                subtitle: preferences.language == entry.key
+                    ? Text(context.strings.active)
+                    : null,
+                onTap: () => Navigator.of(context).pop(entry.key),
               ),
-              child: Text('Bahasa lain segera hadir.'),
-            ),
           ],
         ),
       ),
     );
+    if (selected != null && context.mounted) {
+      await preferences.setLanguage(selected);
+    }
   }
 
   void _about(BuildContext context) {
@@ -197,12 +220,10 @@ class MenuPage extends StatelessWidget {
       context: context,
       applicationName: 'AksesKu',
       applicationVersion: '1.0.0',
-      applicationLegalese: 'Platform berbagi informasi aksesibilitas.',
-      children: const [
+      applicationLegalese: context.strings.aboutTagline,
+      children: [
         SizedBox(height: AppSpacing.md),
-        Text(
-          'AksesKu membantu pengguna menemukan tempat yang ramah disabilitas.',
-        ),
+        Text(context.strings.aboutBody),
       ],
     );
   }
@@ -211,20 +232,21 @@ class MenuPage extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Keluar dari akun?'),
-        content: const Text('Kamu perlu masuk lagi untuk memakai AksesKu.'),
+        title: Text(context.strings.signOutTitle),
+        content: Text(context.strings.signOutBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Batal'),
+            child: Text(context.strings.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.danger600,
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
               minimumSize: const Size(0, 44),
             ),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Keluar'),
+            child: Text(context.strings.signOut),
           ),
         ],
       ),
@@ -232,14 +254,13 @@ class MenuPage extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
+    final errorMessage = context.strings.signOutFailed;
     // Pop menu dulu supaya LoginPage dari AuthGate tidak tertutup rute ini.
     Navigator.of(context).popUntil((route) => route.isFirst);
     try {
       await repository?.signOut();
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Gagal keluar. Coba lagi.')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage)));
     }
   }
 }

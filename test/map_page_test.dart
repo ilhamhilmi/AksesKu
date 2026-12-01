@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hci_flutter/core/location/location_service.dart';
@@ -48,10 +48,14 @@ bool _isPin(Widget widget) {
   return key is ValueKey<String> && key.value.startsWith('map-pin-');
 }
 
-Future<void> _pumpMap(WidgetTester tester, List<Post> posts) async {
+Future<void> _pumpMap(
+  WidgetTester tester,
+  List<Post> posts, {
+  bool dark = false,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: AppTheme.light,
+      theme: dark ? AppTheme.dark : AppTheme.light,
       home: Scaffold(
         body: MapPage(
           repository: FakePlaceRepository(posts: posts),
@@ -65,6 +69,22 @@ Future<void> _pumpMap(WidgetTester tester, List<Post> posts) async {
 }
 
 void main() {
+  testWidgets('tema gelap mengubah gambar peta tanpa menyaring pin', (
+    tester,
+  ) async {
+    final posts = [_post(id: 'a', name: 'Taman Suropati')];
+    await _pumpMap(tester, posts);
+    expect(find.byType(ColorFiltered), findsNothing);
+
+    await _pumpMap(tester, posts, dark: true);
+    final filter = find.byType(ColorFiltered);
+    expect(filter, findsWidgets);
+    expect(
+      find.descendant(of: filter, matching: find.byWidgetPredicate(_isPin)),
+      findsNothing,
+    );
+  });
+
   testWidgets('postingan di koordinat sama jadi satu pin dengan badge', (
     tester,
   ) async {

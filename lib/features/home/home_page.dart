@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
@@ -14,6 +14,7 @@ import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
 import '../notifications/notifications_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Beranda: timeline postingan orang lain dari Supabase.
 class HomePage extends StatefulWidget {
@@ -99,7 +100,7 @@ class _HomePageState extends State<HomePage> {
       if (_posts.isEmpty) {
         setState(() => _error = error.message);
       } else {
-        _showMessage(error.message);
+        _showMessage(context.localizeMessage(error.message));
       }
     }
   }
@@ -157,7 +158,7 @@ class _HomePageState extends State<HomePage> {
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       setState(() => _loadingMore = false);
-      _showMessage(error.message);
+      _showMessage(context.localizeMessage(error.message));
     }
   }
 
@@ -229,7 +230,7 @@ class _HomePageState extends State<HomePage> {
         }
         _setLikeCount(post.id, beforeCount);
       });
-      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+      _showMessage(context.strings.sessionExpired);
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -240,7 +241,7 @@ class _HomePageState extends State<HomePage> {
         }
         _setLikeCount(post.id, beforeCount);
       });
-      _showMessage(error.message);
+      _showMessage(context.localizeMessage(error.message));
     } finally {
       if (mounted) setState(() => _likePending.remove(post.id));
     }
@@ -282,7 +283,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: AppColors.canvas,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -336,18 +337,20 @@ class _HomePageState extends State<HomePage> {
                           ? Icons.inbox_outlined
                           : Icons.cloud_off_rounded,
                       size: 44,
-                      color: AppColors.inkMuted,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      _error ?? 'Belum ada postingan.',
+                      _error == null
+                          ? context.strings.noPosts
+                          : context.localizeMessage(_error!),
                       textAlign: TextAlign.center,
                     ),
                     if (_error != null) ...[
                       const SizedBox(height: AppSpacing.sm),
                       TextButton(
                         onPressed: _loadFirstPage,
-                        child: const Text('Coba lagi'),
+                        child: Text(context.strings.retry),
                       ),
                     ],
                   ],
@@ -373,7 +376,7 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: AppSpacing.lg),
       itemBuilder: (context, index) {
         if (index >= _posts.length) {
-          return const PostSkeleton(label: 'Memuat postingan berikutnya');
+          return PostSkeleton(label: context.strings.loadingMorePosts);
         }
 
         final post = _posts[index];
@@ -409,8 +412,12 @@ class _HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.line)),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
       ),
       child: SizedBox(
         width: double.infinity,
@@ -419,14 +426,16 @@ class _HomeHeader extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             Text.rich(
-              const TextSpan(
+               TextSpan(
                 children: [
                   TextSpan(
                     text: 'Akses',
-                    style: TextStyle(color: AppColors.primary600),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
-                  TextSpan(
-                    text: 'Ku',
+                   const TextSpan(
+                     text: 'Ku',
                     style: TextStyle(color: AppColors.brandAccent),
                   ),
                 ],
@@ -443,8 +452,8 @@ class _HomeHeader extends StatelessWidget {
               right: 0,
               child: IconButton(
                 onPressed: onNotifications,
-                tooltip: 'Notifikasi',
-                color: AppColors.ink,
+                tooltip: context.strings.notifications,
+                color: Theme.of(context).colorScheme.onSurface,
                 icon: Badge(
                   key: const ValueKey('notification-badge'),
                   isLabelVisible: unreadCount > 0,

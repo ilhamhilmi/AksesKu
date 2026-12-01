@@ -31,6 +31,7 @@ void main() {
               contains('avatar_url'),
             );
             final row = {
+              'id': 'comment-1',
               'author_id': authorId,
               'body': 'Jalur masuknya landai.',
               'created_at': '2026-11-28T00:00:00Z',

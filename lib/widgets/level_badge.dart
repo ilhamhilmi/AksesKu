@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/l10n.dart';
 
 enum BadgeLevel {
   bronze(25, 'Mulai Membantu', Color(0xFFB06A2C)),
@@ -14,6 +16,12 @@ enum BadgeLevel {
   final Color color;
 
   int get number => index + 1;
+
+  String localizedTitle(BuildContext context) => switch (this) {
+    bronze => context.strings.bronzeBadge,
+    silver => context.strings.silverBadge,
+    gold => context.strings.goldBadge,
+  };
 }
 
 /// Badge akumulasi like: 25 = level 1, 50 = level 2, 100 = level 3.
@@ -28,7 +36,10 @@ class LevelBadge extends StatelessWidget {
     for (final level in BadgeLevel.values.reversed) {
       if (totalLikes >= level.minimumLikes) {
         return Tooltip(
-          message: 'Level ${level.number} · ${level.title}',
+          message: context.strings.badgeLevel(
+            level.number.toString(),
+            level.localizedTitle(context),
+          ),
           child: _SparkleBadge(size: size, color: level.color),
         );
       }

@@ -22,6 +22,7 @@ class RouteDestination {
 class RouteStep {
   const RouteStep({
     required this.instruction,
+    this.englishInstruction,
     required this.distanceMeters,
     this.maneuver = '',
     this.location,
@@ -29,6 +30,10 @@ class RouteStep {
 
   /// Instruksi siap baca, mis. "Belok kiri ke Jalan Melati."
   final String instruction;
+  final String? englishInstruction;
+
+  String instructionFor(String language) =>
+      language == 'en' ? englishInstruction ?? instruction : instruction;
 
   /// Panjang langkah ini.
   final int distanceMeters;

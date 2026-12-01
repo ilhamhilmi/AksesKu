@@ -1,10 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/config/app_preferences.dart';
 import 'core/config/env.dart';
 import 'core/data/place_repository.dart';
 import 'design_system/app_theme.dart';
 import 'features/auth/auth_gate.dart';
+import 'l10n/app_localizations.dart';
+import 'l10n/l10n.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,22 +24,64 @@ Future<void> main() async {
     placeRepository = SupabasePlaceRepository(client);
   }
 
-  runApp(RangkulApp(placeRepository: placeRepository, client: client));
+  final preferences = AppPreferences(await SharedPreferences.getInstance());
+  runApp(
+    RangkulApp(
+      placeRepository: placeRepository,
+      client: client,
+      preferences: preferences,
+    ),
+  );
 }
 
-class RangkulApp extends StatelessWidget {
-  const RangkulApp({super.key, this.placeRepository, this.client});
+class RangkulApp extends StatefulWidget {
+  const RangkulApp({
+    super.key,
+    this.placeRepository,
+    this.client,
+    this.preferences,
+  });
 
   final PlaceRepository? placeRepository;
   final SupabaseClient? client;
+  final AppPreferences? preferences;
+
+  @override
+  State<RangkulApp> createState() => _RangkulAppState();
+}
+
+class _RangkulAppState extends State<RangkulApp> {
+  late final _preferences = widget.preferences ?? AppPreferences();
+
+  @override
+  void dispose() {
+    if (widget.preferences == null) _preferences.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'AksesKu',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: AuthGate(placeRepository: placeRepository, client: client),
+    return AppPreferencesScope(
+      preferences: _preferences,
+      child: Builder(
+        builder: (context) {
+          final preferences = AppPreferences.of(context)!;
+          return MaterialApp(
+            title: 'AksesKu',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: preferences.dark ? ThemeMode.dark : ThemeMode.light,
+            locale: Locale(preferences.language),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: appLocalizationDelegates,
+            home: AuthGate(
+              placeRepository: widget.placeRepository,
+              client: widget.client,
+            ),
+          );
+        },
+      ),
     );
   }
 }

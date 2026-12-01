@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/data/place_repository.dart';
-import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../shell/dock_shell.dart';
 import 'login_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Aplikasi hanya bisa dipakai setelah masuk.
 class AuthGate extends StatelessWidget {
@@ -36,13 +36,12 @@ class _MissingConfigPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Text(
-            'Supabase belum dikonfigurasi.\n'
-            'Jalankan dengan --dart-define-from-file=config/dev.json.',
+            context.strings.supabaseNotConfigured,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),

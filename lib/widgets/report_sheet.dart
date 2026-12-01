@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../design_system/app_colors.dart';
 import '../design_system/app_tokens.dart';
+import '../l10n/l10n.dart';
 
 /// Panel laporan postingan. `true` bila pengguna mengirim laporan.
 Future<bool> showReportSheet(BuildContext context, String placeName) async {
@@ -9,7 +10,7 @@ Future<bool> showReportSheet(BuildContext context, String placeName) async {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: AppColors.surface,
+    backgroundColor: Theme.of(context).colorScheme.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AppRadius.sheet),
@@ -19,14 +20,6 @@ Future<bool> showReportSheet(BuildContext context, String placeName) async {
   );
   return reported ?? false;
 }
-
-const _reportReasons = [
-  'Informasi tidak akurat',
-  'Konten tidak pantas',
-  'Spam atau promosi',
-  'Tidak relevan dengan aksesibilitas',
-  'Lainnya',
-];
 
 class _ReportSheet extends StatefulWidget {
   const _ReportSheet({required this.placeName});
@@ -38,7 +31,7 @@ class _ReportSheet extends StatefulWidget {
 }
 
 class _ReportSheetState extends State<_ReportSheet> {
-  final _selected = <String>{};
+  final _selected = <int>{};
   final _noteController = TextEditingController();
 
   @override
@@ -50,6 +43,14 @@ class _ReportSheetState extends State<_ReportSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
+    final reasons = [
+      strings.incorrectInformation,
+      strings.inappropriateContent,
+      strings.spam,
+      strings.notAccessibilityRelated,
+      strings.other,
+    ];
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -69,7 +70,7 @@ class _ReportSheetState extends State<_ReportSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.line,
+                  color: Theme.of(context).colorScheme.outlineVariant,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
@@ -79,13 +80,13 @@ class _ReportSheetState extends State<_ReportSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    'Laporkan postingan',
+                    context.strings.reportPost,
                     style: theme.textTheme.titleLarge,
                   ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  tooltip: 'Tutup',
+                  tooltip: context.strings.close,
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
@@ -93,19 +94,19 @@ class _ReportSheetState extends State<_ReportSheet> {
             Text(
               widget.placeName,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: AppColors.inkMuted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            for (final reason in _reportReasons)
+            for (final (index, reason) in reasons.indexed)
               CheckboxListTile(
-                value: _selected.contains(reason),
+                value: _selected.contains(index),
                 onChanged: (checked) {
                   setState(() {
                     if (checked ?? false) {
-                      _selected.add(reason);
+                      _selected.add(index);
                     } else {
-                      _selected.remove(reason);
+                      _selected.remove(index);
                     }
                   });
                 },
@@ -120,8 +121,8 @@ class _ReportSheetState extends State<_ReportSheet> {
               minLines: 2,
               maxLines: 3,
               maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'Keterangan tambahan (opsional)',
+              decoration: InputDecoration(
+                labelText: context.strings.reportNotes,
                 alignLabelWithHint: true,
               ),
             ),
@@ -132,7 +133,7 @@ class _ReportSheetState extends State<_ReportSheet> {
                 onPressed: _selected.isEmpty
                     ? null
                     : () => Navigator.of(context).pop(true),
-                child: const Text('Kirim laporan'),
+                child: Text(context.strings.sendReport),
               ),
             ),
           ],

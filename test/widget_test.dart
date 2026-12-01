@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,10 +42,10 @@ void main() {
     );
   });
 
-  Future<void> pumpShell(WidgetTester tester) async {
+  Future<void> pumpShell(WidgetTester tester, {ThemeData? theme}) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.light,
+        theme: theme ?? AppTheme.light,
         home: DockShell(
           placeRepository: FakePlaceRepository(posts: [samplePost]),
         ),
@@ -78,6 +78,33 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('dock-item-0')));
     await tester.pumpAndSettle();
     expect(shell().index, 0);
+  });
+
+  testWidgets('dock gelap tidak punya bayangan dan latar pilihannya gelap', (
+    tester,
+  ) async {
+    final theme = AppTheme.dark;
+    await pumpShell(tester, theme: theme);
+    final shell = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    final dock = find.byWidget(shell.bottomNavigationBar!);
+    final scheme = theme.colorScheme;
+    final decorated = find.descendant(
+      of: dock,
+      matching: find.byType(DecoratedBox),
+    );
+    final styles = tester
+        .widgetList<DecoratedBox>(decorated)
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>();
+
+    final shadows = styles.expand(
+      (style) => style.boxShadow ?? const <BoxShadow>[],
+    );
+    expect(shadows, isEmpty);
+    expect(
+      styles.map((style) => style.color),
+      contains(scheme.primaryContainer),
+    );
   });
 
   testWidgets('dock kembali saat keyboard ditutup', (tester) async {

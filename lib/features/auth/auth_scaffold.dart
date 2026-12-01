@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-
-import '../../design_system/app_colors.dart';
+import '../../core/config/app_preferences.dart';
 import '../../design_system/app_tokens.dart';
+import '../../l10n/l10n.dart';
 
 /// Kerangka halaman Masuk dan Daftar.
 ///
@@ -24,7 +24,7 @@ class AuthScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       body: SafeArea(
         child: Column(
           children: [
@@ -42,7 +42,7 @@ class AuthScaffold extends StatelessWidget {
                       if (Navigator.of(context).canPop())
                         IconButton(
                           onPressed: () => Navigator.of(context).pop(),
-                          tooltip: 'Kembali',
+                          tooltip: context.strings.back,
                           icon: const Icon(Icons.arrow_back_rounded),
                         )
                       else
@@ -98,60 +98,55 @@ class _Branding extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          'Berbagi info aksesibilitas tempat publik.',
+          context.strings.authTagline,
           textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
   }
 }
 
-class _LanguageSelector extends StatefulWidget {
+class _LanguageSelector extends StatelessWidget {
   const _LanguageSelector();
-
-  @override
-  State<_LanguageSelector> createState() => _LanguageSelectorState();
-}
-
-class _LanguageSelectorState extends State<_LanguageSelector> {
-  static const _languages = ['Bahasa Indonesia', 'English'];
-
-  String _selected = _languages.first;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final preferences = AppPreferences.of(context);
 
     return Semantics(
-      label: 'Pilih bahasa aplikasi',
+      label: context.strings.chooseLanguage,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.language_rounded,
             size: 20,
-            color: AppColors.inkMuted,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: AppSpacing.xs),
           DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: _selected,
+              value: preferences?.language ?? 'id',
               borderRadius: BorderRadius.circular(AppRadius.button),
               style: theme.textTheme.labelMedium,
-              icon: const Icon(
+              icon: Icon(
                 Icons.expand_more_rounded,
                 size: 20,
-                color: AppColors.inkMuted,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              items: [
-                for (final language in _languages)
-                  DropdownMenuItem(value: language, child: Text(language)),
+              items: const [
+                DropdownMenuItem(value: 'id', child: Text('Bahasa Indonesia')),
+                DropdownMenuItem(value: 'en', child: Text('English')),
               ],
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() => _selected = value);
-              },
+              onChanged: preferences == null
+                  ? null
+                  : (value) {
+                      if (value != null) preferences.setLanguage(value);
+                    },
             ),
           ),
         ],

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
@@ -14,6 +14,7 @@ import '../../widgets/skeleton.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Jarak antar-section di halaman Cari.
 const _sectionGap = AppSpacing.xl;
@@ -106,10 +107,10 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<void> _pickCategories() async {
     final selection = await _pickMultiple<PlaceCategory>(
-      title: 'Kategori',
-      allLabel: 'Semua Kategori',
+      title: context.strings.category,
+      allLabel: context.strings.allCategories,
       options: PlaceCategory.values,
-      labelOf: (category) => category.label,
+      labelOf: (category) => context.categoryLabel(category),
       selected: _selectedCategories,
     );
     if (selection == null || !mounted) return;
@@ -123,10 +124,10 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<void> _pickFacilities() async {
     final selection = await _pickMultiple<Facility>(
-      title: 'Fasilitas',
-      allLabel: 'Semua Fasilitas',
+      title: context.strings.facilities,
+      allLabel: context.strings.allFacilities,
       options: Facility.values,
-      labelOf: (facility) => facility.label,
+      labelOf: (facility) => context.facilityLabel(facility),
       selected: _selectedFacilities,
     );
     if (selection == null || !mounted) return;
@@ -149,7 +150,7 @@ class _SearchPageState extends State<SearchPage> {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: AppColors.canvas,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.sheet),
@@ -302,11 +303,11 @@ class _SearchPageState extends State<SearchPage> {
     } on AuthRequiredException {
       if (!mounted) return;
       _rollbackLike(post.id, wasLiked, beforeCount);
-      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+      _showMessage(context.strings.sessionExpired);
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       _rollbackLike(post.id, wasLiked, beforeCount);
-      _showMessage(error.message);
+      _showMessage(context.localizeMessage(error.message));
     } finally {
       if (mounted) setState(() => _likePending.remove(post.id));
     }
@@ -364,7 +365,7 @@ class _SearchPageState extends State<SearchPage> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Material(
-      color: AppColors.canvas,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SafeArea(
         bottom: false,
         child: ListView(
@@ -382,7 +383,7 @@ class _SearchPageState extends State<SearchPage> {
                 : Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.xl),
                     child: Text(
-                      'Jelajahi',
+                      context.strings.explore,
                       style: theme.textTheme.headlineLarge,
                     ),
                   ),
@@ -394,8 +395,8 @@ class _SearchPageState extends State<SearchPage> {
                         padding: const EdgeInsets.only(right: AppSpacing.sm),
                         child: IconButton(
                           onPressed: _exitSearch,
-                          tooltip: 'Tutup pencarian',
-                          color: AppColors.ink,
+                          tooltip: context.strings.closeSearch,
+                          color: Theme.of(context).colorScheme.onSurface,
                           icon: const Icon(Icons.arrow_back_rounded),
                         ),
                       )
@@ -415,11 +416,11 @@ class _SearchPageState extends State<SearchPage> {
                       style: theme.textTheme.bodyMedium,
                       decoration: InputDecoration(
                         hintText: _people
-                            ? 'Cari username atau nama...'
-                            : 'Cari nama tempat...',
-                        prefixIcon: const Icon(
+                            ? context.strings.searchPeopleHint
+                            : context.strings.searchPlacesHint,
+                        prefixIcon: Icon(
                           Icons.search_rounded,
-                          color: AppColors.inkMuted,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.lg,
@@ -435,15 +436,15 @@ class _SearchPageState extends State<SearchPage> {
             const SizedBox(height: _sectionGap),
             if (_hasQuery) ...[
               SegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: false,
-                    label: Text('Tempat'),
+                    label: Text(context.strings.places),
                     icon: Icon(Icons.place_outlined),
                   ),
                   ButtonSegment(
                     value: true,
-                    label: Text('Pengguna'),
+                    label: Text(context.strings.people),
                     icon: Icon(Icons.person_outline),
                   ),
                 ],
@@ -477,25 +478,35 @@ class _SearchPageState extends State<SearchPage> {
       runSpacing: AppSpacing.sm,
       children: [
         _filterPill(
-          tooltip: 'Kategori',
-          text: _chipLabel('Kategori', _selectedCategories.length, [
-            for (final category in _selectedCategories) category.label,
-          ]),
+          tooltip: context.strings.category,
+          text: _chipLabel(
+            context.strings.category,
+            _selectedCategories.length,
+            [
+              for (final category in _selectedCategories)
+                context.categoryLabel(category),
+            ],
+          ),
           active: _selectedCategories.isNotEmpty,
           onTap: _pickCategories,
         ),
         _filterPill(
-          tooltip: 'Fasilitas',
-          text: _chipLabel('Fasilitas', _selectedFacilities.length, [
-            for (final facility in _selectedFacilities) facility.label,
-          ]),
+          tooltip: context.strings.facilities,
+          text: _chipLabel(
+            context.strings.facilities,
+            _selectedFacilities.length,
+            [
+              for (final facility in _selectedFacilities)
+                context.facilityLabel(facility),
+            ],
+          ),
           active: _selectedFacilities.isNotEmpty,
           onTap: _pickFacilities,
         ),
         PopupMenuButton<PostSort>(
-          tooltip: 'Urutkan',
+          tooltip: context.strings.sort,
           onSelected: _setSort,
-          color: AppColors.canvas,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           elevation: 8,
           position: PopupMenuPosition.under,
           shape: RoundedRectangleBorder(
@@ -515,17 +526,17 @@ class _SearchPageState extends State<SearchPage> {
                       Icons.check_rounded,
                       size: 18,
                       color: sort == _sort
-                          ? AppColors.primary700
+                          ? Theme.of(context).colorScheme.primary
                           : Colors.transparent,
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    Flexible(child: Text(_sortLabel(sort))),
+                    Flexible(child: Text(_sortLabel(context, sort))),
                   ],
                 ),
               ),
           ],
           child: _pillBody(
-            text: _sortLabel(_sort),
+            text: _sortLabel(context, _sort),
             active: _sort != PostSort.newest,
           ),
         ),
@@ -562,7 +573,8 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget _pillBody({required String text, required bool active}) {
-    final textColor = active ? AppColors.inkInverse : AppColors.ink;
+    final scheme = Theme.of(context).colorScheme;
+    final textColor = active ? scheme.onPrimary : scheme.onSurface;
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -570,11 +582,9 @@ class _SearchPageState extends State<SearchPage> {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: active ? AppColors.primary700 : AppColors.canvas,
+        color: active ? scheme.primary : scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(
-          color: active ? AppColors.primary700 : AppColors.lineStrong,
-        ),
+        border: Border.all(color: active ? scheme.primary : scheme.outline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -595,7 +605,10 @@ class _SearchPageState extends State<SearchPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Jelajahi kategori', style: theme.textTheme.titleLarge),
+        Text(
+          context.strings.exploreByCategory,
+          style: theme.textTheme.titleLarge,
+        ),
         const SizedBox(height: AppSpacing.xs),
         const SizedBox(height: AppSpacing.lg),
 
@@ -632,25 +645,31 @@ class _SearchPageState extends State<SearchPage> {
                 for (final category in PlaceCategory.values)
                   if (category != PlaceCategory.lainnya)
                     card(
-                      label: category.label,
+                      label: context.categoryLabel(category),
                       icon: category.icon,
                       accent: category.strongColor,
-                      semanticsLabel: 'Kategori ${category.label}',
+                      semanticsLabel: context.strings.categoryFilter(
+                        context.categoryLabel(category),
+                      ),
                       onTap: () => _openCategory(category),
                     ),
                 for (final facility in Facility.values)
                   card(
-                    label: facility.label,
+                    label: context.facilityLabel(facility),
                     icon: facility.icon,
                     accent: facility.strongColor,
-                    semanticsLabel: 'Fasilitas ${facility.label}',
+                    semanticsLabel: context.strings.facilityFilter(
+                      context.facilityLabel(facility),
+                    ),
                     onTap: () => _openFacility(facility),
                   ),
                 card(
-                  label: PlaceCategory.lainnya.label,
+                  label: context.categoryLabel(PlaceCategory.lainnya),
                   icon: PlaceCategory.lainnya.icon,
                   accent: PlaceCategory.lainnya.strongColor,
-                  semanticsLabel: 'Kategori ${PlaceCategory.lainnya.label}',
+                  semanticsLabel: context.strings.categoryFilter(
+                    context.categoryLabel(PlaceCategory.lainnya),
+                  ),
                   onTap: () => _openCategory(PlaceCategory.lainnya),
                 ),
               ],
@@ -666,18 +685,18 @@ class _SearchPageState extends State<SearchPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_error != null) ...[
-          Text(_error!, textAlign: TextAlign.center),
+          Text(context.localizeMessage(_error!), textAlign: TextAlign.center),
           const SizedBox(height: AppSpacing.sm),
           Center(
             child: TextButton(
               onPressed: _runSearch,
-              child: const Text('Coba lagi'),
+              child: Text(context.strings.retry),
             ),
           ),
         ] else if (_loading && _results == null)
           _people
-              ? const SkeletonRows(label: 'Mencari pengguna')
-              : const PostSkeleton(label: 'Mencari tempat')
+              ? SkeletonRows(label: context.strings.searchingPeople)
+              : PostSkeleton(label: context.strings.searchingPlaces)
         else if (_people && _users.isNotEmpty)
           for (final user in _users)
             ListTile(
@@ -692,9 +711,9 @@ class _SearchPageState extends State<SearchPage> {
               onTap: profileLink(context, widget.repository, user.id),
             )
         else if (_people || _results == null || _results!.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: Text('Tidak ada hasil.', textAlign: TextAlign.center),
+            child: Text(context.strings.noResults, textAlign: TextAlign.center),
           )
         else
           for (final post in _results!) ...[
@@ -722,10 +741,10 @@ class _SearchPageState extends State<SearchPage> {
   }
 }
 
-String _sortLabel(PostSort sort) => switch (sort) {
-  PostSort.newest => 'Terbaru',
-  PostSort.oldest => 'Terlama',
-  PostSort.mostHelpful => 'Paling Membantu',
+String _sortLabel(BuildContext context, PostSort sort) => switch (sort) {
+  PostSort.newest => context.strings.newest,
+  PostSort.oldest => context.strings.oldest,
+  PostSort.mostHelpful => context.strings.mostHelpful,
 };
 
 /// Bottom sheet pilihan ganda. "Semua" berarti tanpa filter.
@@ -781,7 +800,7 @@ class _MultiSelectSheetState<T> extends State<_MultiSelectSheet<T>> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: AppColors.line,
+                  color: Theme.of(context).colorScheme.outlineVariant,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
               ),
@@ -794,7 +813,7 @@ class _MultiSelectSheetState<T> extends State<_MultiSelectSheet<T>> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  tooltip: 'Tutup',
+                  tooltip: context.strings.close,
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
@@ -828,7 +847,7 @@ class _MultiSelectSheetState<T> extends State<_MultiSelectSheet<T>> {
                   borderRadius: BorderRadius.circular(AppRadius.button),
                 ),
               ),
-              child: const Text('Terapkan'),
+              child: Text(context.strings.apply),
             ),
           ],
         ),
@@ -846,7 +865,7 @@ class _MultiSelectSheetState<T> extends State<_MultiSelectSheet<T>> {
       onChanged: (_) => onChanged(),
       title: Text(label),
       controlAffinity: ListTileControlAffinity.leading,
-      activeColor: AppColors.primary700,
+      activeColor: Theme.of(context).colorScheme.primary,
       contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.button),
@@ -883,7 +902,7 @@ class _IdentityCard extends StatelessWidget {
       colors: [
         Color.lerp(accent, AppColors.white, 0.12)!,
         accent,
-        Color.lerp(accent, AppColors.ink, 0.16)!,
+        Color.lerp(accent, Theme.of(context).colorScheme.onSurface, 0.16)!,
       ],
       stops: const [0, 0.55, 1],
     );
@@ -924,7 +943,7 @@ class _IdentityCard extends StatelessWidget {
                     size: 120,
                     color: Color.lerp(
                       accent,
-                      AppColors.ink,
+                      Theme.of(context).colorScheme.onSurface,
                       0.55,
                     )!.withValues(alpha: 0.38),
                   ),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../design_system/app_colors.dart';
 import '../design_system/app_tokens.dart';
@@ -7,6 +7,7 @@ import '../models/post.dart';
 import 'facility_badge.dart';
 import 'poster_row.dart';
 import 'skeleton.dart';
+import '../l10n/l10n.dart';
 
 /// Kartu postingan. Dipakai di Beranda, hasil Cari, dan popup Peta.
 ///
@@ -39,9 +40,9 @@ class PostCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         boxShadow: AppShadows.card,
       ),
       child: Column(
@@ -66,8 +67,8 @@ class PostCard extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: onMenu,
-                  tooltip: 'Menu postingan',
-                  color: AppColors.inkMuted,
+                  tooltip: context.strings.postMenu,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   icon: const Icon(Icons.more_vert_rounded),
                 ),
               ],
@@ -94,9 +95,13 @@ class PostCard extends StatelessWidget {
                           ),
                           const SizedBox(height: AppSpacing.xxs),
                           Text(
-                            'Diposting ${_formatDate(post.postedAt)}',
+                            context.strings.postedOn(
+                              context.dateLabel(post.postedAt),
+                            ),
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: AppColors.inkMuted,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                               fontSize: 13,
                             ),
                           ),
@@ -104,13 +109,15 @@ class PostCard extends StatelessWidget {
                       ),
                     ),
                     Tooltip(
-                      message: isLiked ? 'Batalkan suka' : 'Suka',
+                      message: isLiked
+                          ? context.strings.unlike
+                          : context.strings.like,
                       child: TextButton.icon(
                         onPressed: onLike,
                         style: TextButton.styleFrom(
                           foregroundColor: isLiked
-                              ? AppColors.primary700
-                              : AppColors.inkMuted,
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
                           minimumSize: const Size(0, 48),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.sm,
@@ -133,7 +140,7 @@ class PostCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.inkMuted,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 if (post.facilities.isNotEmpty) ...[
@@ -162,7 +169,7 @@ class PostCard extends StatelessWidget {
                               horizontal: AppSpacing.sm,
                             ),
                           ),
-                          child: const Text('Lihat Detail'),
+                          child: Text(context.strings.viewDetails),
                         ),
                       ),
                     ),
@@ -179,7 +186,7 @@ class PostCard extends StatelessWidget {
                             ),
                           ),
                           icon: const Icon(Icons.navigation_rounded, size: 18),
-                          label: const Text('Navigasi'),
+                          label: Text(context.strings.navigation),
                         ),
                       ),
                     ),
@@ -194,24 +201,6 @@ class PostCard extends StatelessWidget {
   }
 }
 
-const _monthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-];
-
-String _formatDate(DateTime date) =>
-    '${date.day} ${_monthNames[date.month - 1]} ${date.year}';
-
 class _Cover extends StatelessWidget {
   const _Cover({required this.post});
 
@@ -223,7 +212,7 @@ class _Cover extends StatelessWidget {
 
     return Semantics(
       image: true,
-      label: 'Foto ${post.placeName}',
+      label: context.strings.photoNumber((post.placeName).toString()),
       child: AspectRatio(
         aspectRatio: 4 / 3,
         child: Stack(
@@ -257,7 +246,7 @@ class _Cover extends StatelessWidget {
                     Icon(category.icon, size: 14, color: AppColors.inkInverse),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
-                      category.label,
+                      context.categoryLabel(category),
                       style: Theme.of(context).textTheme.labelMedium
                           ?.copyWith(color: AppColors.inkInverse, fontSize: 12),
                     ),

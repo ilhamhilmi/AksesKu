@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
+import '../../l10n/l10n.dart';
 
 const _midnight = Color(0xFF0D172B);
 const _panel = Color(0xFF17243B);
@@ -27,7 +28,7 @@ class BadgeGuidePage extends StatelessWidget {
         foregroundColor: _pearl,
         centerTitle: true,
         title: Text(
-          'Panduan Badge',
+          context.strings.badgeGuide,
           style: text.titleLarge?.copyWith(color: _pearl),
         ),
       ),
@@ -43,18 +44,15 @@ class BadgeGuidePage extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           _BadgeProgress(totalLikes: totalLikes),
           const SizedBox(height: AppSpacing.xxl),
-          const _SectionLabel('PANDUAN KONTRIBUSI'),
+          _SectionLabel(context.strings.contributionGuide),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Cara mendapatkan badge',
-            style: text.headlineSmall?.copyWith(
-              color: _pearl,
-            ),
+            context.strings.earnBadges,
+            style: text.headlineSmall?.copyWith(color: _pearl),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Like dari semua postinganmu yang masih tayang dijumlahkan. '
-            'Di samping username, kamu akan melihat badge tertinggi yang sudah kamu raih.',
+            context.strings.badgeExplanation,
             style: text.bodyMedium?.copyWith(color: _mist),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -67,13 +65,12 @@ class BadgeGuidePage extends StatelessWidget {
               border: Border(left: BorderSide(color: _champagne, width: 2)),
             ),
             child: Text(
-              'Misalnya, 10 like dari satu postingan dan 15 dari postingan lain '
-              'sudah cukup untuk meraih Perunggu.',
+              context.strings.badgeExample,
               style: text.bodyMedium?.copyWith(color: _pearl),
             ),
           ),
           const SizedBox(height: AppSpacing.xxl),
-          const _SectionLabel('KOLEKSI BADGE'),
+          _SectionLabel(context.strings.badgeCollection),
           const SizedBox(height: AppSpacing.md),
           for (final level in BadgeLevel.values)
             Padding(
@@ -94,9 +91,9 @@ class BadgeGuidePage extends StatelessWidget {
                     children: [
                       Text(
                         'LEVEL 0${level.number}   /   ${switch (level) {
-                          BadgeLevel.bronze => 'PERUNGGU',
-                          BadgeLevel.silver => 'PERAK',
-                          BadgeLevel.gold => 'EMAS',
+                          BadgeLevel.bronze => context.strings.bronze.toUpperCase(),
+                          BadgeLevel.silver => context.strings.silver.toUpperCase(),
+                          BadgeLevel.gold => context.strings.gold.toUpperCase(),
                         }}',
                         style: text.labelSmall?.copyWith(
                           letterSpacing: 1.7,
@@ -105,23 +102,20 @@ class BadgeGuidePage extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(
-                        level.title,
-                        style: text.titleLarge?.copyWith(
-                          color: _pearl
-                        ),
+                        level.localizedTitle(context),
+                        style: text.titleLarge?.copyWith(color: _pearl),
                       ),
                       Text(
-                        'Minimal ${level.minimumLikes} like',
+                        context.strings.minimumLikes(
+                          (level.minimumLikes).toString(),
+                        ),
                         style: text.labelLarge?.copyWith(color: _champagne),
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(switch (level) {
-                        BadgeLevel.bronze =>
-                          'Kontribusimu mulai membantu pengguna lain.',
-                        BadgeLevel.silver =>
-                          'Kontribusimu sudah membantu lebih banyak pengguna.',
-                        BadgeLevel.gold =>
-                          'Kontribusimu jadi teladan bagi komunitas.',
+                        BadgeLevel.bronze => context.strings.bronzeContribution,
+                        BadgeLevel.silver => context.strings.silverContribution,
+                        BadgeLevel.gold => context.strings.goldContribution,
                       }, style: text.bodyMedium?.copyWith(color: _mist)),
                       const Divider(height: AppSpacing.xxxl, color: _hairline),
                       Wrap(
@@ -131,7 +125,7 @@ class BadgeGuidePage extends StatelessWidget {
                         runSpacing: AppSpacing.xs,
                         children: [
                           Text(
-                            'Contoh tampilan',
+                            context.strings.badgePreview,
                             style: text.labelSmall?.copyWith(color: _mist),
                           ),
                           Row(
@@ -188,8 +182,6 @@ class _SectionLabel extends StatelessWidget {
 class _BadgePodium extends StatelessWidget {
   const _BadgePodium();
 
-  static const _glint = Icon(Icons.auto_awesome, color: _champagne, size: 14);
-
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -218,9 +210,9 @@ class _BadgePodium extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     for (final (level, metal, height) in [
-                      (BadgeLevel.silver, 'Perak', 68.0),
-                      (BadgeLevel.gold, 'Emas', 102.0),
-                      (BadgeLevel.bronze, 'Perunggu', 52.0),
+                      (BadgeLevel.silver, context.strings.silver, 68.0),
+                      (BadgeLevel.gold, context.strings.gold, 102.0),
+                      (BadgeLevel.bronze, context.strings.bronze, 52.0),
                     ])
                       Expanded(
                         child: Column(
@@ -353,10 +345,14 @@ class _BadgeProgress extends StatelessWidget {
     }
     final goal = (next ?? BadgeLevel.gold).minimumLikes;
     final progressLabel = likes == null
-        ? 'Progres belum tersedia. Coba buka kembali dari profil.'
+        ? context.strings.badgeProgressUnavailable
         : next == null
-        ? '$likes like · Level tertinggi tercapai'
-        : '$likes dari $goal like menuju ${next.title}';
+        ? context.strings.highestBadge((likes).toString())
+        : context.strings.badgeProgress(
+            likes.toString(),
+            goal.toString(),
+            next.localizedTitle(context),
+          );
 
     return Card(
       margin: EdgeInsets.zero,
@@ -370,13 +366,11 @@ class _BadgeProgress extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _SectionLabel('PENCAPAIANMU'),
+            _SectionLabel(context.strings.achievements),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Progres badge kamu',
-              style: text.titleLarge?.copyWith(
-                color: _pearl
-              ),
+              context.strings.yourBadgeProgress,
+              style: text.titleLarge?.copyWith(color: _pearl),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
@@ -397,10 +391,8 @@ class _BadgeProgress extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             Text(
               likes != null && next == null
-                  ? 'Terus berbagi informasi aksesibilitas. Kontribusimu '
-                        'bisa jadi inspirasi bagi pengguna lain!'
-                  : 'Terus bagikan informasi aksesibilitas. Setiap postingan '
-                        'bisa membantu orang lain dan mendekatkanmu ke badge berikutnya!',
+                  ? context.strings.highestBadgeTip
+                  : context.strings.nextBadgeTip,
               style: text.bodyMedium?.copyWith(color: _mist),
             ),
           ],

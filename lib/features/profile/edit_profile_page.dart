@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:crop_your_image/crop_your_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/data/place_repository.dart';
@@ -10,6 +10,7 @@ import '../../design_system/app_tokens.dart';
 import '../../widgets/photo_source_sheet.dart';
 import '../../widgets/skeleton.dart';
 import '../auth/auth_validators.dart';
+import '../../l10n/l10n.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({
@@ -70,9 +71,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       if (mounted && result != null) setState(() => _avatar = result);
     } catch (_) {
       if (mounted) {
-        _message(
-          'Foto tidak dapat dibuka. Periksa izin kamera atau pilih gambar lain.',
-        );
+        _message(context.strings.profilePhotoUnavailable);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -90,9 +89,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
       );
       if (mounted) Navigator.pop(context, true);
     } on PlaceDataException catch (error) {
-      if (mounted) _message(error.message);
+      if (mounted) _message(context.localizeMessage(error.message));
     } on AuthRequiredException {
-      if (mounted) _message('Sesi berakhir. Silakan masuk kembali.');
+      if (mounted) _message(context.strings.signInAgain);
     } finally {
       if (mounted) setState(() => _saving = _busy = false);
     }
@@ -102,7 +101,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   Widget build(BuildContext context) {
     final url = widget.profile.avatarUrl;
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit profil')),
+      appBar: AppBar(title: Text(context.strings.editProfile)),
       body: SafeArea(
         child: Form(
           key: _form,
@@ -125,22 +124,26 @@ class _EditProfilePageState extends State<EditProfilePage> {
               TextButton.icon(
                 onPressed: _busy ? null : _pick,
                 icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Ubah foto profil'),
+                label: Text(context.strings.changeProfilePhoto),
               ),
               const SizedBox(height: AppSpacing.lg),
               TextFormField(
                 initialValue: _name,
                 enabled: !_busy,
                 maxLength: 80,
-                validator: validateName,
+                validator: (value) =>
+                    context.validationMessage(validateName(value)),
                 onChanged: (v) => _name = v,
-                decoration: const InputDecoration(labelText: 'Nama lengkap'),
+                decoration: InputDecoration(
+                  labelText: context.strings.fullName,
+                ),
               ),
               TextFormField(
                 initialValue: _username,
                 enabled: !_busy,
                 maxLength: 30,
-                validator: validateUsername,
+                validator: (value) =>
+                    context.validationMessage(validateUsername(value)),
                 autocorrect: false,
                 onChanged: (v) => _username = v,
                 decoration: const InputDecoration(
@@ -152,12 +155,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
               FilledButton(
                 onPressed: _busy ? null : _save,
                 child: _saving
-                    ? const SkeletonBlock(
+                    ? SkeletonBlock(
                         width: 65,
                         height: 16,
-                        label: 'Menyimpan profil',
+                        label: context.strings.savingProfile,
                       )
-                    : const Text('Simpan'),
+                    : Text(context.strings.save),
               ),
             ],
           ),
@@ -179,15 +182,13 @@ class _CropAvatarState extends State<_CropAvatar> {
   bool _ready = false;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sesuaikan foto')),
+    appBar: AppBar(title: Text(context.strings.adjustPhoto)),
     body: SafeArea(
       child: Column(
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(AppSpacing.md),
-            child: Text(
-              'Geser dan cubit untuk menyesuaikan foto di dalam lingkaran.',
-            ),
+            child: Text(context.strings.adjustPhotoHint),
           ),
           Expanded(
             child: Crop(
@@ -196,10 +197,10 @@ class _CropAvatarState extends State<_CropAvatar> {
               withCircleUi: true,
               interactive: true,
               fixCropRect: true,
-              progressIndicator: const SkeletonBlock(
+              progressIndicator: SkeletonBlock(
                 width: 160,
                 height: 160,
-                label: 'Menyiapkan foto',
+                label: context.strings.preparingPhoto,
               ),
               onStatusChanged: (status) {
                 final ready = status == CropStatus.ready;
@@ -211,9 +212,7 @@ class _CropAvatarState extends State<_CropAvatar> {
                   Navigator.pop(context, result.croppedImage);
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Gagal memotong foto. Coba lagi.'),
-                    ),
+                    SnackBar(content: Text(context.strings.cropFailed)),
                   );
                 }
               },
@@ -223,7 +222,7 @@ class _CropAvatarState extends State<_CropAvatar> {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: FilledButton(
               onPressed: _ready ? _controller.cropCircle : null,
-              child: const Text('Gunakan foto'),
+              child: Text(context.strings.usePhoto),
             ),
           ),
         ],

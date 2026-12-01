@@ -1,13 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
-import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
+import '../../widgets/post_thumbnail.dart';
 import '../../widgets/level_badge.dart';
 import '../../widgets/skeleton.dart';
 import '../menu/menu_page.dart';
 import 'edit_profile_page.dart';
 import 'user_posts_page.dart';
+import '../../l10n/l10n.dart';
 
 VoidCallback? profileLink(
   BuildContext context,
@@ -18,7 +19,7 @@ VoidCallback? profileLink(
   return () => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(
-        appBar: AppBar(title: const Text('Profil')),
+        appBar: AppBar(title: Text(context.strings.profile)),
         body: ProfilePage(repository: repository, userId: userId),
       ),
     ),
@@ -118,7 +119,7 @@ class _ProfilePageState extends State<ProfilePage> {
         builder: (_) => UserPostsPage(
           repository: repository,
           userId: widget.userId ?? user.id,
-          title: name.isEmpty ? 'Postingan' : name,
+          title: name.isEmpty ? context.strings.posts : name,
         ),
       ),
     );
@@ -130,9 +131,9 @@ class _ProfilePageState extends State<ProfilePage> {
     final theme = Theme.of(context);
     final user = widget.repository?.currentUser;
     if (user == null) {
-      return const ColoredBox(
-        color: AppColors.canvas,
-        child: Center(child: Text('Belum masuk.')),
+      return ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        child: Center(child: Text(context.strings.notSignedIn)),
       );
     }
 
@@ -144,7 +145,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final posts = _profile?.posts ?? const <UserPostThumb>[];
 
     return ColoredBox(
-      color: AppColors.canvas,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SafeArea(
         bottom: false,
         child: ListView(
@@ -162,7 +163,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     children: [
                       Flexible(
                         child: Text(
-                          username.isEmpty ? 'Profil' : '@$username',
+                          username.isEmpty
+                              ? context.strings.profile
+                              : '@$username',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleLarge,
@@ -182,7 +185,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ),
                     ),
-                    tooltip: 'Menu',
+                    tooltip: context.strings.menu,
                     icon: const Icon(Icons.menu_rounded),
                   ),
               ],
@@ -192,7 +195,7 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 CircleAvatar(
                   radius: 40,
-                  backgroundColor: AppColors.primary100,
+                  backgroundColor: theme.colorScheme.primaryContainer,
                   backgroundImage: avatarUrl == null || avatarUrl.isEmpty
                       ? null
                       : NetworkImage(avatarUrl),
@@ -202,7 +205,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               ? '?'
                               : displayName[0].toUpperCase(),
                           style: theme.textTheme.headlineSmall?.copyWith(
-                            color: AppColors.primary700,
+                            color: theme.colorScheme.onPrimaryContainer,
                           ),
                         )
                       : null,
@@ -214,13 +217,13 @@ class _ProfilePageState extends State<ProfilePage> {
                       Expanded(
                         child: _Stat(
                           count: _loading ? null : _profile?.postCount ?? 0,
-                          label: 'Postingan',
+                          label: context.strings.posts,
                         ),
                       ),
                       Expanded(
                         child: _Stat(
                           count: _loading ? null : _profile?.totalLikes ?? 0,
-                          label: 'Like',
+                          label: context.strings.likes,
                         ),
                       ),
                     ],
@@ -245,21 +248,24 @@ class _ProfilePageState extends State<ProfilePage> {
                             avatarUrl: avatarUrl,
                           ),
                         ),
-                  child: const Text('Edit profil'),
+                  child: Text(context.strings.editProfile),
                 ),
               ),
             const SizedBox(height: AppSpacing.xl),
-            const Divider(height: 1, color: AppColors.line),
+            Divider(
+              height: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
             const SizedBox(height: AppSpacing.md),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.grid_on_rounded,
                   size: 18,
-                  color: AppColors.inkMuted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Text('Postingan', style: theme.textTheme.titleSmall),
+                Text(context.strings.posts, style: theme.textTheme.titleSmall),
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -273,7 +279,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _buildGrid(List<UserPostThumb> posts, ThemeData theme) {
     if (_loading) {
       return Semantics(
-        label: 'Memuat profil',
+        label: context.strings.loadingProfile,
         child: GridView.count(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -289,10 +295,10 @@ class _ProfilePageState extends State<ProfilePage> {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Text(
-          _error!,
+          context.localizeMessage(_error!),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: AppColors.danger600,
+            color: Theme.of(context).colorScheme.error,
           ),
         ),
       );
@@ -303,13 +309,13 @@ class _ProfilePageState extends State<ProfilePage> {
         height: 120,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.surfaceMuted,
+          color: Theme.of(context).colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: Text(
-          'Belum ada postingan.',
+          context.strings.noPosts,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: AppColors.inkMuted,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       );
@@ -328,14 +334,7 @@ class _ProfilePageState extends State<ProfilePage> {
         final post = posts[index];
         return GestureDetector(
           onTap: _openPosts,
-          child: post.coverUrl.isEmpty
-              ? const _ThumbPlaceholder()
-              : Image.network(
-                  post.coverUrl,
-                  fit: BoxFit.cover,
-                  frameBuilder: SkeletonBlock.imageFrame,
-                  errorBuilder: (_, _, _) => const _ThumbPlaceholder(),
-                ),
+          child: PostThumbnail(url: post.coverUrl),
         );
       },
     );
@@ -365,21 +364,11 @@ class _Stat extends StatelessWidget {
           ),
         Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(color: AppColors.inkMuted),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
-    );
-  }
-}
-
-class _ThumbPlaceholder extends StatelessWidget {
-  const _ThumbPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.surfaceMuted,
-      child: Icon(Icons.image_outlined, color: AppColors.inkMuted),
     );
   }
 }

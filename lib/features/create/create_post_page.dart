@@ -1,16 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../core/location/location_service.dart';
+import '../../core/map/map_tile_theme.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/facility.dart';
 import '../../models/place_category.dart';
 import '../../widgets/photo_source_sheet.dart';
 import '../../widgets/skeleton.dart';
+import '../../l10n/l10n.dart';
 
 /// Form detail postingan setelah foto diambil atau dipilih dari galeri.
 ///
@@ -127,7 +129,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
         ),
       );
     } catch (_) {
-      _showMessage('Gagal mengambil foto.');
+      _showMessage(context.strings.takePhotoFailed);
     }
   }
 
@@ -144,7 +146,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
     final latitude = _latitude;
     final longitude = _longitude;
     if (latitude == null || longitude == null) {
-      _showMessage('Lokasi belum terkunci. Coba perbarui lokasi.');
+      _showMessage(context.strings.locationNotLocked);
       return;
     }
 
@@ -163,10 +165,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
       Navigator.of(context).pop(true);
     } on AuthRequiredException {
       if (!mounted) return;
-      _showMessage('Sesi berakhir. Silakan masuk lagi.');
+      _showMessage(context.strings.sessionExpired);
     } on PlaceDataException catch (error) {
       if (!mounted) return;
-      _showMessage(error.message);
+      _showMessage(context.localizeMessage(error.message));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -183,18 +185,16 @@ class _CreatePostPageState extends State<CreatePostPage> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Tinggalkan postingan?'),
-        content: const Text(
-          'Foto dan isian yang sudah kamu masukkan akan hilang.',
-        ),
+        title: Text(context.strings.leavePostTitle),
+        content: Text(context.strings.leavePostBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Lanjut mengisi'),
+            child: Text(context.strings.keepEditing),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Keluar'),
+            child: Text(context.strings.leaveDraft),
           ),
         ],
       ),
@@ -203,10 +203,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
   }
 
   String get _facilitySummary {
-    if (_facilities.isEmpty) return 'Belum dipilih';
+    if (_facilities.isEmpty) return context.strings.noSelection;
     return [
       for (final facility in Facility.values)
-        if (_facilities.contains(facility)) facility.label,
+        if (_facilities.contains(facility)) context.facilityLabel(facility),
     ].join(', ');
   }
 
@@ -226,8 +226,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
           vertical: AppSpacing.md,
         ),
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border.all(color: AppColors.line),
+          color: Theme.of(context).colorScheme.surface,
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
           borderRadius: BorderRadius.circular(AppRadius.input),
         ),
         child: Row(
@@ -241,7 +243,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
               ),
             ),
             const SizedBox(width: AppSpacing.xs),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.inkMuted),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -256,13 +261,13 @@ class _CreatePostPageState extends State<CreatePostPage> {
       isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => _sheet(
-          title: 'Kategori Tempat',
+          title: context.strings.placeCategory,
           onConfirm: () => Navigator.of(context).pop(draft),
           children: [
             for (final category in _categories)
               ListTile(
                 leading: Icon(category.icon, color: category.strongColor),
-                title: Text(category.label),
+                title: Text(context.categoryLabel(category)),
                 trailing: draft == category
                     ? const Icon(Icons.check_rounded)
                     : null,
@@ -288,7 +293,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
       isScrollControlled: true,
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => _sheet(
-          title: 'Fasilitas Disabilitas',
+          title: context.strings.accessibilityFacilities,
           onConfirm: () => Navigator.of(context).pop(draft),
           children: [
             for (final facility in Facility.values)
@@ -301,7 +306,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                     draft.remove(facility);
                   }
                 }),
-                title: Text(facility.label),
+                title: Text(context.facilityLabel(facility)),
                 secondary: Icon(facility.icon, color: facility.strongColor),
                 controlAffinity: ListTileControlAffinity.trailing,
               ),
@@ -354,7 +359,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
               ),
               child: FilledButton(
                 onPressed: onConfirm,
-                child: const Text('Pilih'),
+                child: Text(context.strings.choose),
               ),
             ),
           ],
@@ -376,10 +381,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
         Navigator.of(context).pop(false);
       },
       child: Scaffold(
-        backgroundColor: AppColors.canvas,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
         appBar: AppBar(
-          backgroundColor: AppColors.canvas,
-          title: const Text('Detail Postingan'),
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+          title: Text(context.strings.postDetails),
         ),
         body: Form(
           key: _formKey,
@@ -394,23 +399,23 @@ class _CreatePostPageState extends State<CreatePostPage> {
               _buildPhotos(),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Foto pertama jadi sampul. Maksimal 3 foto.',
+                context.strings.coverHint,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.inkMuted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
               TextFormField(
                 controller: _name,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Nama tempat',
-                  hintText: 'Contoh: Taman Suropati',
+                decoration: InputDecoration(
+                  labelText: context.strings.placeName,
+                  hintText: context.strings.placeNameExample,
                 ),
                 validator: (value) {
                   final text = value?.trim() ?? '';
-                  if (text.isEmpty) return 'Nama tempat wajib diisi.';
-                  if (text.length > 120) return 'Maksimal 120 karakter.';
+                  if (text.isEmpty) return context.strings.placeNameRequired;
+                  if (text.length > 120) return context.strings.maxPlaceName;
                   return null;
                 },
               ),
@@ -419,18 +424,18 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 controller: _story,
                 maxLines: 5,
                 minLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Cerita, Detail Jalur / Tempat',
-                  hintText: 'Bagaimana aksesibilitas tempat ini?',
+                decoration: InputDecoration(
+                  labelText: context.strings.placeStory,
+                  hintText: context.strings.placeStoryHint,
                   alignLabelWithHint: true,
                 ),
                 validator: (value) => (value?.trim() ?? '').isEmpty
-                    ? 'Cerita wajib diisi.'
+                    ? context.strings.placeStoryRequired
                     : null,
               ),
               const SizedBox(height: AppSpacing.lg),
               _buildPickerRow(
-                label: 'Kategori Tempat',
+                label: context.strings.placeCategory,
                 value: _category == null
                     ? null
                     : Row(
@@ -444,7 +449,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                           const SizedBox(width: AppSpacing.xs),
                           Flexible(
                             child: Text(
-                              _category!.label,
+                              context.categoryLabel(_category!),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -457,15 +462,15 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
                   child: Text(
-                    'Pilih kategori tempat.',
+                    context.strings.placeCategoryRequired,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.danger600,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
                 ),
               const SizedBox(height: AppSpacing.md),
               _buildPickerRow(
-                label: 'Fasilitas Disabilitas',
+                label: context.strings.accessibilityFacilities,
                 value: Text(
                   _facilitySummary,
                   maxLines: 1,
@@ -473,26 +478,26 @@ class _CreatePostPageState extends State<CreatePostPage> {
                   textAlign: TextAlign.end,
                   style: TextStyle(
                     color: _facilities.isEmpty
-                        ? AppColors.inkMuted
-                        : AppColors.ink,
+                        ? Theme.of(context).colorScheme.onSurfaceVariant
+                        : Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 onTap: _pickFacilities,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text('Lokasi', style: theme.textTheme.titleSmall),
+              Text(context.strings.location, style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
               _buildLocation(theme),
               const SizedBox(height: AppSpacing.xxl),
               FilledButton(
                 onPressed: _submitting ? null : _submit,
                 child: _submitting
-                    ? const SkeletonBlock(
+                    ? SkeletonBlock(
                         width: 70,
                         height: 16,
-                        label: 'Memublikasikan postingan',
+                        label: context.strings.publishingPost,
                       )
-                    : const Text('Posting'),
+                    : Text(context.strings.publishPost),
               ),
             ],
           ),
@@ -518,12 +523,14 @@ class _CreatePostPageState extends State<CreatePostPage> {
                   child: Image.memory(
                     _photos[i].bytes,
                     fit: BoxFit.cover,
-                    semanticLabel: 'Foto ${i + 1}',
-                    errorBuilder: (_, _, _) => const ColoredBox(
-                      color: AppColors.surfaceMuted,
+                    semanticLabel: context.strings.photoNumber(
+                      (i + 1).toString(),
+                    ),
+                    errorBuilder: (_, _, _) => ColoredBox(
+                      color: Theme.of(context).colorScheme.surfaceContainer,
                       child: Icon(
                         Icons.broken_image_outlined,
-                        color: AppColors.inkMuted,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -534,7 +541,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                     right: 2,
                     child: IconButton(
                       onPressed: () => setState(() => _photos.removeAt(i)),
-                      tooltip: 'Hapus foto',
+                      tooltip: context.strings.removePhoto,
                       iconSize: 16,
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(
@@ -555,13 +562,15 @@ class _CreatePostPageState extends State<CreatePostPage> {
               width: 96,
               height: 96,
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(AppRadius.input),
-                border: Border.all(color: AppColors.line),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.add_a_photo_outlined,
-                color: AppColors.primary700,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -572,11 +581,11 @@ class _CreatePostPageState extends State<CreatePostPage> {
   Widget _buildLocation(ThemeData theme) {
     if (_locating) {
       return _locationBox(
-        const Row(
+        Row(
           children: [
             SkeletonBlock(width: 18, height: 18),
             SizedBox(width: AppSpacing.sm),
-            Expanded(child: Text('Mengambil titik lokasi kamu saat ini…')),
+            Expanded(child: Text(context.strings.fetchingLocation)),
           ],
         ),
       );
@@ -586,21 +595,21 @@ class _CreatePostPageState extends State<CreatePostPage> {
       return _locationBox(
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.location_off_outlined,
               size: 18,
-              color: AppColors.danger600,
+              color: Theme.of(context).colorScheme.error,
             ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
-                _locationError!,
+                context.localizeMessage(_locationError!),
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.danger600,
+                  color: Theme.of(context).colorScheme.error,
                 ),
               ),
             ),
-            TextButton(onPressed: _locate, child: const Text('Coba lagi')),
+            TextButton(onPressed: _locate, child: Text(context.strings.retry)),
           ],
         ),
       );
@@ -618,6 +627,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
             FlutterMap(
               key: ValueKey(point),
               options: MapOptions(
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
                 initialCenter: point,
                 initialZoom: 16,
                 interactionOptions: const InteractionOptions(
@@ -626,6 +636,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
               ),
               children: [
                 TileLayer(
+                  tileBuilder: themedMapTile,
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.example.hci_flutter',
                   maxNativeZoom: 19,
@@ -636,10 +647,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
                       point: point,
                       width: 40,
                       height: 40,
-                      child: const Icon(
+                      child: Icon(
                         Icons.location_on,
                         size: 36,
-                        color: AppColors.primary700,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ],
@@ -651,7 +662,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
               right: AppSpacing.sm,
               child: IconButton.filledTonal(
                 onPressed: _locate,
-                tooltip: 'Perbarui lokasi',
+                tooltip: context.strings.refreshLocation,
                 icon: const Icon(Icons.my_location_rounded),
               ),
             ),
@@ -660,7 +671,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
               bottom: AppSpacing.sm,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                 ),
                 child: Padding(
@@ -669,9 +680,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
                     vertical: AppSpacing.xs,
                   ),
                   child: Text(
-                    'Lokasi kamu',
+                    context.strings.yourLocation,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppColors.ink,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -690,9 +701,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
         vertical: AppSpacing.md,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(AppRadius.input),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: child,
     );

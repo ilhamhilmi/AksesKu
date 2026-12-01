@@ -1,6 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/l10n.dart';
 
 class RouteNoticeDialog extends StatefulWidget {
   const RouteNoticeDialog({super.key});
@@ -42,23 +44,18 @@ class _RouteNoticeDialogState extends State<RouteNoticeDialog> {
     return AlertDialog(
       scrollable: true,
       icon: const Icon(Icons.accessible_forward_rounded),
-      title: const Text('Sebelum memulai navigasi'),
+      title: Text(context.strings.beforeNavigation),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Rute ini mengarahkan Anda ke fasilitas jalur disabilitas, namun '
-            'kami tidak menjamin seluruh jalur perjalanan dari titik awal Anda '
-            'sepenuhnya aksesibel. Harap tetap berhati-hati di jalan.',
-            textAlign: TextAlign.center,
-          ),
+          Text(context.strings.routeNotice, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           AnimatedSwitcher(
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 200),
             child: Text(
-              'Menutup dalam $_remaining detik',
+              context.strings.routeNoticeCountdown((_remaining).toString()),
               key: ValueKey(_remaining),
               style: Theme.of(context).textTheme.labelLarge,
             ),
@@ -66,7 +63,9 @@ class _RouteNoticeDialogState extends State<RouteNoticeDialog> {
         ],
       ),
       actionsAlignment: MainAxisAlignment.center,
-      actions: [FilledButton(onPressed: _close, child: const Text('Mengerti'))],
+      actions: [
+        FilledButton(onPressed: _close, child: Text(context.strings.gotIt)),
+      ],
     );
   }
 }

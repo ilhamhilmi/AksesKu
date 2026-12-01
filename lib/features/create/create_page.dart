@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -11,6 +11,7 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/skeleton.dart';
 import 'create_post_page.dart';
+import '../../l10n/l10n.dart';
 
 /// Halaman Buat Postingan (tab "+").
 ///
@@ -202,7 +203,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
     try {
       photo = await controller.takePicture();
     } catch (_) {
-      _showMessage('Gagal mengambil foto.');
+      if (mounted) _showMessage(context.strings.takePhotoFailed);
       return;
     }
 
@@ -241,7 +242,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
         await _startCamera(resetToBack: false);
       }
     } catch (_) {
-      _showMessage('Gagal membuka galeri.');
+      if (mounted) _showMessage(context.strings.openGalleryFailed);
     } finally {
       _picking = false;
     }
@@ -251,7 +252,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
   Future<void> _openForm(XFile file) async {
     final repository = widget.repository;
     if (repository == null) {
-      _showMessage('Database belum dikonfigurasi.');
+      _showMessage(context.strings.databaseNotConfigured);
       setState(() => _picked = null);
       await _startCamera(resetToBack: false);
       return;
@@ -300,7 +301,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
     final canCapture = _status == _CameraStatus.ready && controller != null;
 
     return ColoredBox(
-      color: AppColors.canvas,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -313,12 +314,15 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Buat Postingan', style: theme.textTheme.headlineSmall),
+              Text(
+                context.strings.createPost,
+                style: theme.textTheme.headlineSmall,
+              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Ambil foto tempat atau pilih dari galeri.',
+                context.strings.createPostPhotoHint,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.inkMuted,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -330,7 +334,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.card),
                       child: ColoredBox(
-                        color: AppColors.ink,
+                        color: Theme.of(context).colorScheme.onSurface,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -348,11 +352,12 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
                                 right: AppSpacing.sm,
                                 child: IconButton(
                                   onPressed: _clearPickedPhoto,
-                                  tooltip: 'Hapus foto',
+                                  tooltip: context.strings.removePhoto,
                                   style: IconButton.styleFrom(
-                                    backgroundColor: AppColors.ink.withValues(
-                                      alpha: 0.55,
-                                    ),
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: 0.55),
                                     foregroundColor: AppColors.inkInverse,
                                   ),
                                   icon: const Icon(Icons.close_rounded),
@@ -371,7 +376,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
                 children: [
                   _CircleAction(
                     icon: Icons.photo_library_outlined,
-                    tooltip: 'Buka galeri',
+                    tooltip: context.strings.openGallery,
                     onPressed: _pickFromGallery,
                   ),
                   _ShutterButton(
@@ -381,7 +386,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
                   ),
                   _CircleAction(
                     icon: Icons.cameraswitch_outlined,
-                    tooltip: 'Ganti kamera',
+                    tooltip: context.strings.switchCamera,
                     onPressed:
                         canCapture &&
                             _picked == null &&
@@ -406,45 +411,44 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
     final (icon, title, message, actionLabel, action) = switch (_status) {
       _CameraStatus.denied => (
         Icons.no_photography_outlined,
-        'Akses kamera diperlukan',
-        'Izinkan kamera untuk mengambil foto tempat.',
-        'Izinkan kamera',
+        context.strings.cameraAccessRequired,
+        context.strings.cameraAccessReason,
+        context.strings.allowCamera,
         _startCamera,
       ),
       _CameraStatus.permanentlyDenied => (
         Icons.no_photography_outlined,
-        'Izin kamera dimatikan',
-        'Aktifkan izin kamera lewat pengaturan aplikasi.',
-        'Buka pengaturan',
+        context.strings.cameraPermissionOff,
+        context.strings.cameraPermissionSettings,
+        context.strings.openSettings,
         openAppSettings,
       ),
       _CameraStatus.unavailable => (
         Icons.videocam_off_outlined,
-        'Kamera tidak tersedia',
-        'Perangkat ini tidak punya kamera. Kamu masih bisa memilih dari '
-            'galeri.',
+        context.strings.cameraUnavailable,
+        context.strings.noCameraMessage,
         null,
         null,
       ),
       _CameraStatus.error => (
         Icons.error_outline_rounded,
-        'Kamera gagal dibuka',
-        'Coba lagi, atau pilih foto dari galeri.',
-        'Coba lagi',
+        context.strings.cameraFailed,
+        context.strings.cameraRetry,
+        context.strings.retry,
         _startCamera,
       ),
       _ => (null, null, null, null, null),
     };
 
     if (icon == null) {
-      return const Center(
+      return Center(
         child: FractionallySizedBox(
           widthFactor: 0.65,
           heightFactor: 0.65,
           child: SkeletonBlock(
             color: AppColors.primary800,
             radius: AppRadius.card,
-            label: 'Menyiapkan kamera',
+            label: context.strings.preparingCamera,
           ),
         ),
       );
@@ -498,7 +502,7 @@ class _CameraPreview extends StatelessWidget {
     if (size == null) return const SizedBox.expand();
 
     return Semantics(
-      label: 'Pratinjau kamera',
+      label: context.strings.cameraPreview,
       image: true,
       child: FittedBox(
         fit: BoxFit.cover,
@@ -522,10 +526,10 @@ class _PickedPhoto extends StatelessWidget {
     return Image.file(
       File(path),
       fit: BoxFit.cover,
-      semanticLabel: 'Foto yang dipilih',
+      semanticLabel: context.strings.selectedPhoto,
       errorBuilder: (context, error, stackTrace) => Center(
         child: Text(
-          'Foto tidak bisa ditampilkan.',
+          context.strings.photoUnavailable,
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: AppColors.inkInverse),
         ),
@@ -553,10 +557,10 @@ class _CircleAction extends StatelessWidget {
       iconSize: 26,
       style: IconButton.styleFrom(
         minimumSize: const Size(56, 56),
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.ink,
-        disabledForegroundColor: AppColors.inkMuted,
-        side: const BorderSide(color: AppColors.line),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+        disabledForegroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       icon: Icon(icon),
     );
@@ -575,7 +579,7 @@ class _ShutterButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'Ambil foto',
+      label: context.strings.takePhoto,
       child: GestureDetector(
         onTap: onPressed,
         child: AnimatedOpacity(
@@ -586,9 +590,10 @@ class _ShutterButton extends StatelessWidget {
             height: 72,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppColors.surface,
+              color: Theme.of(context).colorScheme.surface,
               border: Border.all(
-                color: AppColors.ink.withValues(alpha: 0.18),
+                color: Theme.of(context).colorScheme.onSurface
+                    .withValues(alpha: 0.18),
                 width: 4,
               ),
             ),

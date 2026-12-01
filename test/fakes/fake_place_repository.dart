@@ -45,6 +45,7 @@ class FakePlaceRepository implements PlaceRepository {
   final Set<String> likedIds;
   AuthUser authUser;
   final _comments = <String, List<PlaceComment>>{};
+  int _nextComment = 0;
   bool failCommentSend = false;
 
   @override
@@ -57,12 +58,49 @@ class FakePlaceRepository implements PlaceRepository {
       throw const PlaceDataException('Komentar gagal dikirim. Coba lagi.');
     }
     final comment = PlaceComment(
+      id: '${_nextComment++}',
+      authorId: authUser.id,
       author: authUser.name,
       text: text,
       createdAt: DateTime(2026, 11, 28),
     );
     (_comments[placeId] ??= []).add(comment);
     return comment;
+  }
+
+  @override
+  Future<void> deleteComment(String commentId) async {
+    for (final comments in _comments.values) {
+      comments.removeWhere(
+        (comment) =>
+            comment.id == commentId && comment.authorId == currentUser?.id,
+      );
+    }
+  }
+
+  @override
+  Future<List<Post>> fetchLikedPosts({
+    required int limit,
+    required int offset,
+  }) async => posts
+      .where((post) => likedIds.contains(post.id))
+      .skip(offset)
+      .take(limit)
+      .toList();
+
+  @override
+  Future<List<CommentActivity>> fetchCommentActivity({
+    required int limit,
+    required int offset,
+  }) async {
+    final items = [
+      for (final post in posts)
+        for (final comment in _comments[post.id] ?? const <PlaceComment>[])
+          if (comment.authorId == currentUser?.id)
+            (post: post, comment: comment, liked: likedIds.contains(post.id)),
+    ];
+    items.sort((a, b) => b.comment.createdAt.compareTo(a.comment.createdAt));
+    return items.skip(offset).take(limit).toList();
   }
 
   final otherUser = const AuthUser(

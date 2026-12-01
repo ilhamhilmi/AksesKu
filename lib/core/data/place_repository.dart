@@ -12,6 +12,8 @@ enum PostSort { newest, oldest, mostHelpful }
 
 class PlaceComment {
   const PlaceComment({
+    required this.id,
+    required this.authorId,
     required this.author,
     required this.text,
     required this.createdAt,
@@ -19,6 +21,8 @@ class PlaceComment {
     this.authorLikeTotal = 0,
   });
 
+  final String id;
+  final String authorId;
   final String author;
   final String text;
   final DateTime createdAt;
@@ -32,6 +36,8 @@ class PlaceComment {
     final profile = json['profiles'] as Map?;
     final name = profile?['name'] as String?;
     return PlaceComment(
+      id: json['id'] as String,
+      authorId: json['author_id'] as String,
       author: name == null || name.trim().isEmpty ? 'Pengguna' : name,
       text: json['body'] as String,
       createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
@@ -40,6 +46,8 @@ class PlaceComment {
     );
   }
 }
+
+typedef CommentActivity = ({Post post, PlaceComment comment, bool liked});
 
 /// User Supabase Auth yang sedang masuk.
 class AuthUser {
@@ -130,19 +138,6 @@ class MobileNotification {
 
   /// 1 = 25 like, 2 = 50 like, 3 = 100 like.
   final int level;
-
-  String get likeDescription {
-    final latest = actorNames.isEmpty ? 'Seseorang' : actorNames.first;
-    final others = likeTotal - 1;
-    if (others <= 0) return '$latest merasa terbantu oleh postingan kamu';
-    return '$latest dan $others lainnya merasa terbantu oleh postingan kamu';
-  }
-
-  String get badgeDescription => switch (level) {
-    1 => 'Kamu mendapat badge Mulai Membantu',
-    2 => 'Kamu mendapat badge Rajin Membantu',
-    _ => 'Kamu mendapat badge Teladan Membantu',
-  };
 }
 
 class AuthRequiredException implements Exception {
@@ -167,6 +162,12 @@ abstract interface class PlaceRepository {
 
   Future<List<PlaceComment>> fetchComments(String placeId);
   Future<PlaceComment> sendComment(String placeId, String text);
+  Future<void> deleteComment(String commentId);
+  Future<List<Post>> fetchLikedPosts({required int limit, required int offset});
+  Future<List<CommentActivity>> fetchCommentActivity({
+    required int limit,
+    required int offset,
+  });
 
   Future<UserProfileData> fetchUserProfile(String userId);
 
@@ -224,11 +225,72 @@ class PlaceDataException implements Exception {
 
 class SupabasePlaceRepository implements PlaceRepository {
   static const _commentFields =
-      'author_id, body, created_at, profiles(name, avatar_url)';
+      'id, author_id, body, created_at, profiles(name, avatar_url)';
   SupabasePlaceRepository(this._client);
 
   final SupabaseClient _client;
   AuthUser? _ownProfile;
+
+  @override
+  Future<List<Post>> fetchLikedPosts({
+    required int limit,
+    required int offset,
+  }) async {
+    if (_client.auth.currentUser == null) throw const AuthRequiredException();
+    try {
+      final rows = await _client.rpc<List<dynamic>>(
+        'my_liked_posts',
+        params: {'p_limit': limit, 'p_offset': offset},
+      );
+      return await _withPosterLikes(
+        rows.cast<Map<String, dynamic>>().map(postFromFeedJson).toList(),
+      );
+    } catch (_) {
+      throw const PlaceDataException('Postingan yang disukai gagal dimuat.');
+    }
+  }
+
+  @override
+  Future<List<CommentActivity>> fetchCommentActivity({
+    required int limit,
+    required int offset,
+  }) async {
+    if (_client.auth.currentUser == null) throw const AuthRequiredException();
+    try {
+      final rows = await _client.rpc<List<dynamic>>(
+        'my_comment_activity',
+        params: {'p_limit': limit, 'p_offset': offset},
+      );
+      final activity = rows.cast<Map<String, dynamic>>();
+      final posts = await _withPosterLikes([
+        for (final row in activity)
+          postFromFeedJson(row['post'] as Map<String, dynamic>),
+      ]);
+      return [
+        for (var index = 0; index < activity.length; index++)
+          (
+            post: posts[index],
+            comment: PlaceComment.fromJson(activity[index]),
+            liked: activity[index]['liked'] == true,
+          ),
+      ];
+    } catch (_) {
+      throw const PlaceDataException('Aktivitas komentar gagal dimuat.');
+    }
+  }
+
+  @override
+  Future<void> deleteComment(String commentId) async {
+    if (_client.auth.currentUser == null) throw const AuthRequiredException();
+    try {
+      await _client.rpc<void>(
+        'delete_place_comment',
+        params: {'p_comment_id': commentId},
+      );
+    } catch (_) {
+      throw const PlaceDataException('Komentar gagal dihapus. Coba lagi.');
+    }
+  }
 
   @override
   Future<List<PlaceComment>> fetchComments(String placeId) async {
