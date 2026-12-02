@@ -20,6 +20,7 @@ import '../../design_system/app_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../../models/place_category.dart';
 import '../../models/route.dart';
+import '../../widgets/living_blob.dart';
 import '../../widgets/skeleton.dart';
 import 'route_notice_dialog.dart';
 
@@ -80,6 +81,7 @@ class _NavigationPageState extends State<NavigationPage>
   static const _routeRefreshMeters = 150.0;
   static const _offRouteMeters = 60.0;
   static const _offRouteConfirmations = 2;
+  static const _arrivalMeters = 15.0;
   static const _followZoom = 16.0;
   static const _handleHeight = 48.0;
   static const _sheetDuration = Duration(milliseconds: 240);
@@ -1307,10 +1309,9 @@ class _NavigationPageState extends State<NavigationPage>
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.location_off_rounded,
-                size: 20,
-                color: warning.foreground,
+              const LivingBlob(
+                state: LivingBlobState.locationUnavailable,
+                size: 42,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
@@ -1357,6 +1358,19 @@ class _NavigationPageState extends State<NavigationPage>
 
   Widget _buildManeuverCard(ThemeData theme, _NavigationProgress? progress) {
     final step = progress?.activeStep;
+    final origin = _origin;
+    final accuracy = _accuracyMeters;
+    final arrived =
+        step?.maneuver == 'arrive' &&
+        progress!.activeStepIndex == (_route?.steps.length ?? 0) - 1 &&
+        _routeStatus == _RouteStatus.ready &&
+        _locationError == null &&
+        origin != null &&
+        accuracy != null &&
+        accuracy > 0 &&
+        accuracy <= _arrivalMeters &&
+        haversineMeters(origin, widget.destination.coordinate) <=
+            _arrivalMeters;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -1375,11 +1389,13 @@ class _NavigationPageState extends State<NavigationPage>
               color: _routeBlue,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.navigation_rounded,
-              color: AppColors.white,
-              size: 22,
-            ),
+            child: arrived
+                ? const LivingBlob(state: LivingBlobState.arrival, size: 44)
+                : const Icon(
+                    Icons.navigation_rounded,
+                    color: AppColors.white,
+                    size: 22,
+                  ),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(

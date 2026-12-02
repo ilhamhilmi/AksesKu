@@ -9,6 +9,7 @@ import '../../core/data/place_repository.dart';
 import '../../core/location/location_service.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
+import '../../widgets/living_blob.dart';
 import '../../widgets/skeleton.dart';
 import 'create_post_page.dart';
 import '../../l10n/l10n.dart';
@@ -314,16 +315,32 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                context.strings.createPost,
-                style: theme.textTheme.headlineSmall,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                context.strings.createPostPhotoHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.strings.createPost,
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          context.strings.createPostPhotoHint,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  const LivingBlob(
+                    state: LivingBlobState.contribution,
+                    size: 52,
+                  ),
+                ],
               ),
               const SizedBox(height: AppSpacing.lg),
               Expanded(

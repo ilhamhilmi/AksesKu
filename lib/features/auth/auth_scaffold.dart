@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_preferences.dart';
+import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../l10n/l10n.dart';
+import '../../widgets/living_blob.dart';
+import '../../widgets/living_blob_hero.dart';
 
 /// Kerangka halaman Masuk dan Daftar.
 ///
@@ -15,11 +18,13 @@ class AuthScaffold extends StatelessWidget {
     required this.form,
     required this.footerLabel,
     required this.onFooterPressed,
+    this.registration = false,
   });
 
   final Widget form;
   final String footerLabel;
   final VoidCallback onFooterPressed;
+  final bool registration;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +37,7 @@ class AuthScaffold extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.page,
-                  AppSpacing.sm,
+                  AppSpacing.xs,
                   AppSpacing.page,
                   AppSpacing.xxl,
                 ),
@@ -46,15 +51,13 @@ class AuthScaffold extends StatelessWidget {
                           icon: const Icon(Icons.arrow_back_rounded),
                         )
                       else
-                        const SizedBox(width: 48),
+                        const SizedBox(height: 48),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
                   const Center(child: _LanguageSelector()),
-                  // Cukup jauh supaya menu dropdown tidak menutup branding.
-                  const SizedBox(height: AppSpacing.hero),
-                  const _Branding(),
-                  const SizedBox(height: AppSpacing.xxxl),
+                  const SizedBox(height: AppSpacing.sm),
+                  _Branding(registration: registration),
+                  const SizedBox(height: AppSpacing.lg),
                   form,
                 ],
               ),
@@ -82,29 +85,41 @@ class AuthScaffold extends StatelessWidget {
 }
 
 class _Branding extends StatelessWidget {
-  const _Branding();
+  const _Branding({required this.registration});
+
+  final bool registration;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final strings = context.strings;
+    final text = Theme.of(context).textTheme;
 
-    return Column(
-      children: [
-        Image.asset(
-          'assets/icons/aksesku-icon.png',
-          key: const ValueKey('brand-wordmark'),
-          height: 64,
-          semanticLabel: 'AksesKu',
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          context.strings.authTagline,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return LivingBlobHero(
+      state: LivingBlobState.welcome,
+      amber: registration,
+      title: registration ? strings.registerHeroTitle : strings.loginHeroTitle,
+      description: strings.authTagline,
+      label: Row(
+        children: [
+          Image.asset(
+            'assets/icons/aksesku-icon.png',
+            key: const ValueKey('brand-wordmark'),
+            width: 34,
+            height: 35,
+            excludeFromSemantics: true,
           ),
-        ),
-      ],
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            child: Text(
+              'AksesKu',
+              style: text.titleSmall?.copyWith(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

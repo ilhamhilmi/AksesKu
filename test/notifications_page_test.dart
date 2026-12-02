@@ -6,6 +6,7 @@ import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/notifications/notifications_page.dart';
 import 'package:hci_flutter/features/profile/user_posts_page.dart';
 import 'package:hci_flutter/widgets/level_badge.dart';
+import 'package:hci_flutter/widgets/living_blob.dart';
 
 import 'fakes/fake_place_repository.dart';
 
@@ -30,6 +31,20 @@ MobileNotification _badge({int level = 2}) {
     type: MobileNotificationType.badge,
     level: level,
   );
+}
+
+class _RetryNotificationsRepository extends FakePlaceRepository {
+  _RetryNotificationsRepository(this.error);
+
+  PlaceDataException? error;
+
+  @override
+  Future<List<MobileNotification>> fetchNotifications() async {
+    final failure = error;
+    error = null;
+    if (failure != null) throw failure;
+    return super.fetchNotifications();
+  }
 }
 
 Future<void> _pumpNotifications(
@@ -103,6 +118,29 @@ void main() {
 
     expect(find.text('Belum ada notifikasi.'), findsOneWidget);
   });
+
+  for (final (error, state) in [
+    (const NotificationConnectionException(), LivingBlobState.offline),
+    (
+      const PlaceDataException('Gagal memuat notifikasi. Coba lagi.'),
+      LivingBlobState.error,
+    ),
+  ]) {
+    testWidgets('notifikasi membedakan ${state.name} dan bisa dicoba lagi', (
+      tester,
+    ) async {
+      await _pumpNotifications(
+        tester,
+        [],
+        repository: _RetryNotificationsRepository(error),
+      );
+      final blob = find.byType(LivingBlob);
+      expect(tester.widget<LivingBlob>(blob).state, state);
+      await tester.tap(find.text('Coba lagi'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<LivingBlob>(blob).state, LivingBlobState.empty);
+    });
+  }
 
   testWidgets('membuka halaman menandai semua notifikasi terbaca', (
     tester,

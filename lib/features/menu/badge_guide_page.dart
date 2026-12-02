@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
+import '../../widgets/living_blob.dart';
 import '../../l10n/l10n.dart';
 
 const _midnight = Color(0xFF0D172B);
@@ -368,9 +369,22 @@ class _BadgeProgress extends StatelessWidget {
           children: [
             _SectionLabel(context.strings.achievements),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              context.strings.yourBadgeProgress,
-              style: text.titleLarge?.copyWith(color: _pearl),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    context.strings.yourBadgeProgress,
+                    style: text.titleLarge?.copyWith(color: _pearl),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                LivingBlob(
+                  state: (likes ?? 0) >= BadgeLevel.bronze.minimumLikes
+                      ? LivingBlobState.achievement
+                      : LivingBlobState.idle,
+                  size: 56,
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(

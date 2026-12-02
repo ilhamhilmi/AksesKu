@@ -5,6 +5,8 @@ import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/auth/auth_validators.dart';
 import 'package:hci_flutter/features/auth/login_page.dart';
 import 'package:hci_flutter/features/auth/register_page.dart';
+import 'package:hci_flutter/widgets/living_blob.dart';
+import 'package:hci_flutter/widgets/living_blob_hero.dart';
 
 Future<void> pumpPage(
   WidgetTester tester,
@@ -38,6 +40,16 @@ void main() {
 
     expect(find.text('Bahasa Indonesia'), findsOneWidget);
     expect(find.byKey(const ValueKey('brand-wordmark')), findsOneWidget);
+    final hero = find.byType(LivingBlobHero);
+    expect(tester.widget<LivingBlobHero>(hero).amber, isFalse);
+    expect(
+      find.descendant(of: hero, matching: find.text('Selamat datang')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: hero, matching: find.byType(LivingBlob)),
+      findsOneWidget,
+    );
     expect(find.text('Email'), findsOneWidget);
     expect(find.text('Kata sandi'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
@@ -93,6 +105,12 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Buat akun baru'));
     await tester.pumpAndSettle();
 
+    final hero = find.byType(LivingBlobHero);
+    expect(tester.widget<LivingBlobHero>(hero).amber, isTrue);
+    expect(
+      find.descendant(of: hero, matching: find.text('Buat akun')),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(FilledButton, 'Daftar'), findsOneWidget);
     expect(find.text('Nama lengkap'), findsOneWidget);
     expect(find.text('Username'), findsOneWidget);

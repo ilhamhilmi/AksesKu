@@ -12,6 +12,7 @@ import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/navigation/navigation_page.dart';
 import 'package:hci_flutter/models/place_category.dart';
 import 'package:hci_flutter/models/route.dart';
+import 'package:hci_flutter/widgets/living_blob.dart';
 
 const _origin = Coordinate(latitude: -6.210000, longitude: 106.900000);
 const _destinationCoordinate = Coordinate(
@@ -409,6 +410,48 @@ void main() {
     expect(find.text('Buka pengaturan'), findsOneWidget);
     expect(find.text('Lokasi tidak aktif'), findsOneWidget);
   });
+
+  for (final (label, coordinate, accuracy, arrived) in [
+    ('masih jauh', _origin, 8.0, false),
+    ('akurasi rendah', _destinationCoordinate, 50.0, false),
+    ('sudah dekat', _destinationCoordinate, 8.0, true),
+  ]) {
+    testWidgets('maskot tiba saat $label', (tester) async {
+      final route = WalkingRoute(
+        distanceMeters: _route.distanceMeters,
+        durationSeconds: _route.durationSeconds,
+        geometry: _route.geometry,
+        steps: [
+          _route.steps.first,
+          const RouteStep(
+            instruction: 'Tiba di tujuan.',
+            distanceMeters: 0,
+            maneuver: 'arrive',
+            location: _destinationCoordinate,
+          ),
+        ],
+      );
+      await pumpNavigation(
+        tester,
+        locationService: _FakeLocationService(
+          fixes: [
+            LocationFix(coordinate: coordinate, accuracyMeters: accuracy),
+          ],
+        ),
+        osrmClient: _FakeOsrmClient(route),
+      );
+      await settleNavigation(tester);
+
+      expect(find.text('Tiba di tujuan.').hitTestable(), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is LivingBlob && widget.state == LivingBlobState.arrival,
+        ),
+        arrived ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets('rute gagal menampilkan tombol hitung ulang', (tester) async {
     await pumpNavigation(

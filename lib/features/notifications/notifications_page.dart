@@ -4,6 +4,7 @@ import '../../core/data/place_repository.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/level_badge.dart';
+import '../../widgets/living_blob.dart';
 import '../../widgets/skeleton.dart';
 import '../profile/user_posts_page.dart';
 import '../../l10n/l10n.dart';
@@ -22,7 +23,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   final _items = <MobileNotification>[];
 
   bool _loading = true;
-  String? _error;
+  PlaceDataException? _error;
 
   @override
   void initState() {
@@ -35,7 +36,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     if (repository == null) {
       setState(() {
         _loading = false;
-        _error = 'Database belum dikonfigurasi.';
+        _error = const PlaceDataException('Database belum dikonfigurasi.');
       });
       return;
     }
@@ -58,13 +59,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Sesi berakhir. Silakan masuk lagi.';
+        _error = const PlaceDataException('Sesi berakhir. Silakan masuk lagi.');
       });
     } on PlaceDataException catch (error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.message;
+        _error = error;
       });
     }
   }
@@ -98,39 +99,58 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Widget _buildBody() {
+    final strings = context.strings;
     if (_loading) {
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.page),
         children: [
-          SkeletonRows(label: context.strings.loadingNotifications, count: 4),
+          Row(
+            children: [
+              const LivingBlob(state: LivingBlobState.loading, size: 60),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: Text(strings.loadingNotifications)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ExcludeSemantics(
+            child: SkeletonRows(label: strings.loadingNotifications, count: 4),
+          ),
         ],
       );
     }
 
-    if (_error != null) {
+    final error = _error;
+    if (error != null || _items.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
+              LivingBlob(
+                state: switch (error) {
+                  null => LivingBlobState.empty,
+                  NotificationConnectionException() => LivingBlobState.offline,
+                  _ => LivingBlobState.error,
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
               Text(
-                context.localizeMessage(_error!),
+                error == null
+                    ? strings.noNotifications
+                    : context.localizeMessage(error.message),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: AppSpacing.md),
-              FilledButton.tonal(
-                onPressed: _load,
-                child: Text(context.strings.retry),
-              ),
+              if (error != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                FilledButton.tonal(
+                  onPressed: _load,
+                  child: Text(strings.retry),
+                ),
+              ],
             ],
           ),
         ),
       );
-    }
-
-    if (_items.isEmpty) {
-      return Center(child: Text(context.strings.noNotifications));
     }
 
     return ListView.separated(

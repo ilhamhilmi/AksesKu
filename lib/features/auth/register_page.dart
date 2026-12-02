@@ -145,6 +145,7 @@ class _RegisterPageState extends State<RegisterPage> {
     final theme = Theme.of(context);
 
     return AuthScaffold(
+      registration: true,
       footerLabel: context.strings.useExistingAccount,
       onFooterPressed: _openLogin,
       form: Form(

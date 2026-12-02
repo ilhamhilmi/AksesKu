@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_tokens.dart';
+import '../../widgets/living_blob.dart';
 import '../../widgets/post_thumbnail.dart';
 import '../../widgets/level_badge.dart';
 import '../../widgets/skeleton.dart';
@@ -100,6 +101,17 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
     if (mounted && saved == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const LivingBlob(state: LivingBlobState.success, size: 44),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: Text(context.strings.profileSaved)),
+            ],
+          ),
+        ),
+      );
       if (widget.onEdited != null) {
         widget.onEdited!();
       } else {

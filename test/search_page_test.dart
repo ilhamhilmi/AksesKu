@@ -6,6 +6,8 @@ import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/search/search_page.dart';
 import 'package:hci_flutter/models/facility.dart';
 import 'package:hci_flutter/models/place_category.dart';
+import 'package:hci_flutter/widgets/living_blob.dart';
+import 'package:hci_flutter/widgets/living_blob_hero.dart';
 import 'package:hci_flutter/widgets/post_card.dart';
 
 import 'fakes/fake_place_repository.dart';
@@ -131,11 +133,27 @@ void main() {
       await pumpSearchPage(tester);
 
       expect(find.text('Jelajahi'), findsOneWidget);
+      final hero = find.byType(LivingBlobHero);
+      expect(tester.widget<LivingBlobHero>(hero).amber, isTrue);
+      expect(
+        find.descendant(of: hero, matching: find.text('INFO AKSESIBILITAS')),
+        findsOneWidget,
+      );
+      final blob = find.descendant(of: hero, matching: find.byType(LivingBlob));
+      expect(
+        tester.widget<LivingBlob>(blob).state,
+        LivingBlobState.exploration,
+      );
+      expect(
+        tester.getRect(hero).bottom,
+        lessThan(tester.getRect(find.byType(TextField)).top),
+      );
 
       await tester.tap(find.byType(TextField));
       await tester.pumpAndSettle();
 
       expect(find.text('Jelajahi'), findsNothing);
+      expect(hero, findsNothing);
       expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.arrow_back_rounded));

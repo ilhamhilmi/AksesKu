@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show SocketException;
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -221,6 +222,11 @@ class PlaceDataException implements Exception {
 
   @override
   String toString() => message;
+}
+
+class NotificationConnectionException extends PlaceDataException {
+  const NotificationConnectionException()
+    : super('Gagal memuat notifikasi. Periksa koneksi lalu coba lagi.');
 }
 
 class SupabasePlaceRepository implements PlaceRepository {
@@ -669,6 +675,8 @@ class SupabasePlaceRepository implements PlaceRepository {
           .order('updated_at', ascending: false)
           .limit(50);
       return [for (final row in rows) mobileNotificationFromJson(row)];
+    } on SocketException {
+      throw const NotificationConnectionException();
     } on PostgrestException {
       throw const PlaceDataException('Gagal memuat notifikasi. Coba lagi.');
     } catch (_) {

@@ -8,6 +8,8 @@ import '../../design_system/app_tokens.dart';
 import '../../models/facility.dart';
 import '../../models/place_category.dart';
 import '../../models/post.dart';
+import '../../widgets/living_blob.dart';
+import '../../widgets/living_blob_hero.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
 import '../../widgets/skeleton.dart';
@@ -371,22 +373,34 @@ class _SearchPageState extends State<SearchPage> {
         child: ListView(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.page,
-            AppSpacing.lg,
+            _searchMode ? AppSpacing.lg : AppSpacing.md,
             AppSpacing.page,
             // Section fasilitas sengaja dipepetkan; sebagian boleh tertiban dock.
             AppSpacing.xxxl + bottomInset,
           ),
           children: [
-            // Header hilang saat mencari supaya kolom pencarian naik ke atas.
-            _searchMode
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-                    child: Text(
-                      context.strings.explore,
-                      style: theme.textTheme.headlineLarge,
+            if (_searchMode)
+              const SizedBox.shrink()
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                child: LivingBlobHero(
+                  state: LivingBlobState.exploration,
+                  amber: true,
+                  title: context.strings.explore,
+                  description: context.strings.exploreHeroDescription,
+                  label: Text(
+                    context.strings.exploreHeroLabel.toUpperCase(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: AppColors.secondary800,
+                      fontSize: 10,
+                      height: 1.2,
+                      letterSpacing: 0,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
+                ),
+              ),
 
             Row(
               children: [
@@ -713,7 +727,13 @@ class _SearchPageState extends State<SearchPage> {
         else if (_people || _results == null || _results!.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: Text(context.strings.noResults, textAlign: TextAlign.center),
+            child: Column(
+              children: [
+                const LivingBlob(state: LivingBlobState.notFound),
+                const SizedBox(height: AppSpacing.sm),
+                Text(context.strings.noResults, textAlign: TextAlign.center),
+              ],
+            ),
           )
         else
           for (final post in _results!) ...[
