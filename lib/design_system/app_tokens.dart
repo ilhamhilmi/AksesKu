@@ -14,8 +14,6 @@ abstract final class AppSpacing {
   static const double xxxl = 32;
   static const double section = 48;
   static const double hero = 64;
-
-  /// Padding kiri-kanan default layar mobile.
   static const double page = 20;
 }
 
