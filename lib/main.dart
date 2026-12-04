@@ -72,6 +72,7 @@ class _RangkulAppState extends State<RangkulApp> {
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,
             themeMode: preferences.dark ? ThemeMode.dark : ThemeMode.light,
+            themeAnimationStyle: AnimationStyle.noAnimation,
             locale: Locale(preferences.language),
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: appLocalizationDelegates,

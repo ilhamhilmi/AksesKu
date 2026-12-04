@@ -163,11 +163,12 @@ class _DockShellState extends State<DockShell> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
         child: BackdropFilter(
+          enabled: !dark,
           filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
           child: Container(
             decoration: BoxDecoration(
               color: dark
-                  ? scheme.surface.withValues(alpha: 0.96)
+                  ? scheme.surface
                   : AppColors.surfaceInverse.withValues(alpha: 0.86),
               borderRadius: BorderRadius.circular(32),
               border: Border.all(

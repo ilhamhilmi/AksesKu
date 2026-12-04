@@ -5,7 +5,7 @@ import 'app_tokens.dart';
 import 'app_typography.dart';
 
 abstract final class AppTheme {
-  static ThemeData get light => _build(
+  static final ThemeData light = _build(
     const ColorScheme(
       brightness: Brightness.light,
       primary: AppColors.primary600,
@@ -39,7 +39,7 @@ abstract final class AppTheme {
     ),
   );
 
-  static ThemeData get dark => _build(
+  static final ThemeData dark = _build(
     const ColorScheme(
       brightness: Brightness.dark,
       primary: Color(0xFFAAC7FF),

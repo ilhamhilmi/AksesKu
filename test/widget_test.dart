@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:hci_flutter/core/config/app_preferences.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/profile/profile_page.dart';
 import 'package:hci_flutter/features/shell/dock_shell.dart';
@@ -101,6 +102,11 @@ void main() {
       (style) => style.boxShadow ?? const <BoxShadow>[],
     );
     expect(shadows, isEmpty);
+    final backdrop = find.descendant(
+      of: dock,
+      matching: find.byType(BackdropFilter),
+    );
+    expect(tester.widget<BackdropFilter>(backdrop).enabled, isFalse);
     expect(
       styles.map((style) => style.color),
       contains(scheme.primaryContainer),
@@ -138,5 +144,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Supabase belum dikonfigurasi'), findsOneWidget);
+  });
+
+  testWidgets('tema langsung berpindah di frame pertama', (tester) async {
+    final preferences = AppPreferences();
+    addTearDown(preferences.dispose);
+    await tester.pumpWidget(RangkulApp(preferences: preferences));
+    await tester.pumpAndSettle();
+    final content = find.textContaining('Supabase belum dikonfigurasi');
+    expect(Theme.of(tester.element(content)).brightness, Brightness.light);
+
+    await preferences.setDark(true);
+    await tester.pump();
+    expect(Theme.of(tester.element(content)).brightness, Brightness.dark);
+
+    await preferences.setDark(false);
+    await tester.pump();
+    expect(Theme.of(tester.element(content)).brightness, Brightness.light);
   });
 }
