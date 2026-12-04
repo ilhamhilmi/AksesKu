@@ -1,4 +1,4 @@
-# Design System — Rangkul Mobile
+# Design System — AksesKu
 
 Token diambil dari design system web [Rangkul](https://rangkuldisabilitas.vercel.app/)
 (CSS `:root` + `@theme`). Semua nilai ada di `lib/design_system/`.
@@ -97,18 +97,13 @@ Jadi jangan hardcode warna/ukuran kalau ada token-nya.
 - Warna kartu kategori diambil dari `PlaceCategory.strongColor` dengan gradient
   tipis (lebih terang → base → lebih gelap); label memakai `inkInverse` dan
   ikon menjadi watermark gelap semi-transparan di kanan bawah kartu.
-- Beranda dan Cari sudah punya UI awal, begitu juga Detail Tempat. Peta dan
-  Profil masih canvas kosong. Tambahkan layar baru di `lib/features/<nama>/`
-  lalu pasang widget-nya sebagai body di `lib/features/shell/dock_shell.dart`
-  (sementara; target akhir memakai `go_router`).
+- Layar fitur berada di `lib/features/<nama>/`; lima tab utama dipasang di
+  `lib/features/shell/dock_shell.dart` menggunakan `IndexedStack`.
 - Badge fasilitas dipakai bersama oleh kartu timeline dan halaman detail lewat
   `lib/widgets/facility_badge.dart`. Baris pemosting memakai
   `lib/widgets/poster_row.dart` dengan avatar inisial.
-- Palet ini light-only. Kalau nanti butuh dark mode, tambahkan
-  `AppTheme.dark` dengan `ColorScheme.dark` dan token yang sama.
-- Status implementasi: token, theme, font, dock, UI Cari, Beranda, dan Detail
-  sudah ada; layar fitur lain belum. Urutan pengerjaan ada di
-  [`roadmap.md`](./roadmap.md).
+- `AppTheme.light` dan `AppTheme.dark` tersedia. Gunakan `ColorScheme` dari
+  tema untuk komponen yang harus menyesuaikan mode terang dan gelap.
 - Aturan aksesibilitas visual & interaksi ada di
   [`accessibility.md`](./accessibility.md).
 
@@ -122,7 +117,7 @@ disusun agar layar terasa satu produk, bukan kumpulan widget default.
 - Latar `canvas`, tanpa shadow, judul `titleLarge`/`headlineSmall`.
 - Tombol kembali 48×48 dp, label semantik "Kembali".
 - Maksimal dua aksi di kanan; aksi lain masuk menu bawah.
-- **Beranda** adalah pengecualian: wordmark "Rangkul" di tengah dan ikon
+- **Beranda** adalah pengecualian: wordmark "AksesKu" di tengah dan ikon
   lonceng Notifikasi di kanan. Layar lain memakai judul rata kiri.
 - Ikon lonceng target sentuh 48×48 dp, label semantik "Notifikasi".
 

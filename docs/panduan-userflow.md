@@ -69,13 +69,13 @@ flowchart TD
     U -->|Ya| V["Pertahankan status dan jumlah like terbaru"]
     U -->|Tidak| W["Kembalikan status sebelumnya dan tampilkan pesan gagal"]
     I -->|Kirim komentar| X{"Teks komentar tidak kosong?"}
-    X -->|Ya| Y["Tambahkan komentar secara lokal di layar"]
+    X -->|Ya| Y["Kirim dan simpan komentar ke server; tampilkan hasil atau pesan gagal"]
     X -->|Tidak| I
     G -->|Menu titik tiga| Q([Hapus atau Laporkan])
     I -->|Laporkan| Q
 ```
 
-**Kondisi tambahan:** tautan pemosting tersedia jika postingan punya identitas pemilik. Komentar belum disimpan ke server; jangan gambar alur sinkronisasi atau komentar pengguna lain.
+**Kondisi tambahan:** tautan pemosting tersedia jika postingan punya identitas pemilik. Komentar pengguna lain juga dimuat dari server; komentar sendiri dapat dihapus setelah konfirmasi. Penghapusan membutuhkan RPC yang belum didefinisikan dalam migrasi lokal; lihat [model data](data-model.md).
 
 ### Hapus atau laporkan postingan
 
@@ -245,7 +245,7 @@ flowchart TD
     Z -->|Ya| C
 ```
 
-Username memakai 3–30 karakter: huruf, angka, titik, atau garis bawah; harus unik tanpa membedakan kapital. Edit foto bersifat opsional. Profil publik menampilkan nama, username, avatar, badge, dan postingan yang masih tayang, bukan email.
+Username memakai 3–30 huruf kecil, angka, atau garis bawah; titik hanya boleh di antara kelompok karakter tersebut. Username unik tanpa membedakan kapital. Edit foto bersifat opsional. Profil publik menampilkan nama, username, avatar, badge, dan postingan yang masih tayang, bukan email.
 
 ## 8. Menu profil, notifikasi, dan keluar akun
 
@@ -263,7 +263,10 @@ flowchart TD
     I -->|Tidak| L["Tampilkan pencapaian badge tanpa tautan"]
     A -->|Panduan Badge| M([Panduan Badge dan Progres])
     A -->|Perizinan Aplikasi| N["Buka pengaturan izin perangkat"]
-    A -->|Bahasa| O["Tampilkan Bahasa Indonesia sebagai bahasa aktif"]
+    A -->|Bahasa| O["Pilih Bahasa Indonesia atau English"]
+    A -->|Mode gelap| V["Aktifkan atau nonaktifkan mode gelap"]
+    A -->|Aktivitas| W["Lihat postingan yang disukai atau komentar sendiri"]
+    W -->|Hapus komentar sendiri| X["Konfirmasi lalu hapus komentar"]
     A -->|Tentang| P["Tampilkan informasi dan versi AksesKu"]
     A -->|Keluar| Q["Konfirmasi Keluar dari akun?"]
     Q --> R{"Pengguna mengonfirmasi keluar?"}
@@ -273,7 +276,7 @@ flowchart TD
     S -->|Tidak| U["Tampilkan pesan Gagal keluar. Coba lagi."]
 ```
 
-**Belum aktif:** Pengaturan dan Aktivitas hanya menampilkan “segera hadir”. Mode Gelap nonaktif. Bahasa lain belum tersedia.
+Bahasa dan mode gelap disimpan di perangkat. Aktivitas dan penghapusan komentar bergantung pada RPC backend yang belum didefinisikan dalam migrasi lokal; lihat [model data](data-model.md).
 
 ## 9. Panduan Badge dan progres
 

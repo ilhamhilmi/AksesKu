@@ -4,7 +4,10 @@
 > **Acuan:** WCAG 2.2 AA (prinsip yang relevan untuk mobile) + kebiasaan
 > TalkBack/VoiceOver + target sentuh Android/iOS.
 
-Rangkul ditujukan untuk penyandang disabilitas, terutama disabilitas gerak fisik.
+AksesKu ditujukan untuk penyandang disabilitas, terutama disabilitas gerak fisik.
+
+Dokumen ini adalah target dan checklist, bukan pernyataan bahwa seluruh layar
+telah lulus audit aksesibilitas pada perangkat nyata.
 Aksesibilitas bukan polish akhir; ia bagian dari definisi selesai.
 
 ---
@@ -280,9 +283,9 @@ Gunakan checklist ini di PR:
 | Peta belum punya mode kontras tinggi khusus | Ditunda |
 | Belum ada audit screen reader menyeluruh | Wajib sebelum rilis |
 | Belum ada dukungan bahasa isyarat/video | Di luar MVP |
-| Dark mode | Ditunda |
+| Kontras dan keterbacaan dark mode | Mode tersedia; perlu audit menyeluruh |
 | Offline penuh | Ditunda |
-| Panduan suara baru bahasa Indonesia | Perlu uji pelafalan |
+| Panduan suara Indonesia/Inggris | Perlu uji pelafalan dan ketersediaan suara perangkat |
 
 ---
 
