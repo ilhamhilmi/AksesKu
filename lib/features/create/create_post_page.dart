@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -59,6 +61,7 @@ class _CreatePostPageState extends State<CreatePostPage>
 
   PlaceCategory? _category;
   bool _showCategoryError = false;
+  bool _showLocation = false;
   LocationAccess? _locationAccess;
   LatLng? _point;
   bool _locating = false;
@@ -70,7 +73,6 @@ class _CreatePostPageState extends State<CreatePostPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _photos.add(widget.initialPhoto);
-    _locate();
   }
 
   @override
@@ -84,6 +86,7 @@ class _CreatePostPageState extends State<CreatePostPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
+        _showLocation &&
         _locationAccess == LocationAccess.blocked &&
         !_submitting) {
       _locate();
@@ -137,15 +140,14 @@ class _CreatePostPageState extends State<CreatePostPage>
 
   String get _locationStatus {
     final strings = context.strings;
-    if (_locating) return strings.fetchingLocation;
     if (_locationError case final message?) return message;
     return switch (_locationAccess) {
-      LocationAccess.granted => strings.postLocationReady,
       LocationAccess.blocked =>
         kIsWeb
             ? strings.postLocationBrowserBlocked
             : strings.locationPermissionPermanent,
-      _ => strings.postLocationPermissionNeeded,
+      LocationAccess.requestable => strings.postLocationPermissionNeeded,
+      _ => strings.locationNotReady,
     };
   }
 
@@ -183,18 +185,41 @@ class _CreatePostPageState extends State<CreatePostPage>
     }
   }
 
-  Future<void> _submit() async {
-    final preview = _point;
-    if (_submitting || _locating || preview == null) return;
-    final formValid = _formKey.currentState?.validate() ?? false;
-    final category = _category;
-    if (category == null) {
-      setState(() => _showCategoryError = true);
+  void _next() {
+    if (_showLocation) return;
+    final invalidFields = _formKey.currentState!.validateGranularly();
+    setState(() => _showCategoryError = _category == null);
+    if (invalidFields.isNotEmpty) {
+      Scrollable.ensureVisible(
+        invalidFields.first.context,
+        duration: AppMotion.base,
+      );
       return;
     }
-    if (!formValid) return;
+    if (_category == null) {
+      _showMessage(context.strings.placeCategoryRequired);
+      return;
+    }
 
     FocusScope.of(context).unfocus();
+    setState(() {
+      _showLocation = true;
+      _point = null;
+    });
+    _locate();
+  }
+
+  Future<void> _submit() async {
+    final preview = _point;
+    final category = _category;
+    if (!_showLocation ||
+        _submitting ||
+        _locating ||
+        preview == null ||
+        category == null) {
+      return;
+    }
+
     final name = _name.text.trim();
     final description = _story.text.trim();
     final facilities = Set<Facility>.of(_facilities);
@@ -238,6 +263,17 @@ class _CreatePostPageState extends State<CreatePostPage>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _goBack() async {
+    if (!mounted || _submitting) return;
+    if (_showLocation) {
+      setState(() => _showLocation = false);
+      return;
+    }
+    if (await _confirmLeave() && mounted) {
+      Navigator.of(context).pop(false);
+    }
   }
 
   /// Back membuang foto yang sudah diambil, jadi minta konfirmasi dulu.
@@ -294,9 +330,13 @@ class _CreatePostPageState extends State<CreatePostPage>
         ),
         child: Row(
           children: [
-            Text(label, style: theme.textTheme.bodyMedium),
+            Expanded(
+              flex: 3,
+              child: Text(label, style: theme.textTheme.bodyMedium),
+            ),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
+              flex: 2,
               child: Align(
                 alignment: Alignment.centerRight,
                 child: value ?? const SizedBox.shrink(),
@@ -431,147 +471,274 @@ class _CreatePostPageState extends State<CreatePostPage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final strings = context.strings;
 
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop || !mounted) return;
-        if (!await _confirmLeave()) return;
-        if (!context.mounted) return;
-        Navigator.of(context).pop(false);
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _goBack();
       },
       child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+        backgroundColor: theme.colorScheme.surfaceContainerLow,
         appBar: AppBar(
-          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-          title: Text(context.strings.postDetails),
+          backgroundColor: theme.colorScheme.surfaceContainerLow,
+          leading: _showLocation ? BackButton(onPressed: _goBack) : null,
+          title: Text(_showLocation ? strings.location : strings.postDetails),
         ),
-        body: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.page,
-              AppSpacing.md,
-              AppSpacing.page,
-              AppSpacing.xxxl,
-            ),
+        body: _showLocation
+            ? _buildLocationStep(theme)
+            : _buildDetailsStep(theme),
+        bottomNavigationBar: SafeArea(
+          minimum: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            AppSpacing.sm,
+            AppSpacing.page,
+            AppSpacing.md,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildLocationNotice(theme),
-              const SizedBox(height: AppSpacing.xl),
-              _buildPhotos(),
+              _buildStepProgress(theme),
               const SizedBox(height: AppSpacing.sm),
-              Text(
-                context.strings.coverHint,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              if (_showLocation)
+                FilledButton(
+                  onPressed: _submitting || _locating || _point == null
+                      ? null
+                      : _submit,
+                  child: _submitting
+                      ? SkeletonBlock(
+                          width: 70,
+                          height: 16,
+                          label: strings.publishingPost,
+                        )
+                      : Text(strings.publishPost),
+                )
+              else
+                FilledButton(
+                  onPressed: _next,
+                  child: Text(strings.postContinueToLocation),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              TextFormField(
-                controller: _name,
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: context.strings.placeName,
-                  hintText: context.strings.placeNameExample,
-                ),
-                validator: (value) {
-                  final text = value?.trim() ?? '';
-                  if (text.isEmpty) return context.strings.placeNameRequired;
-                  if (text.length > 120) return context.strings.maxPlaceName;
-                  return null;
-                },
-              ),
-              const SizedBox(height: AppSpacing.md),
-              TextFormField(
-                controller: _story,
-                maxLines: 5,
-                minLines: 3,
-                decoration: InputDecoration(
-                  labelText: context.strings.placeStory,
-                  hintText: context.strings.placeStoryHint,
-                  alignLabelWithHint: true,
-                ),
-                validator: (value) => (value?.trim() ?? '').isEmpty
-                    ? context.strings.placeStoryRequired
-                    : null,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              _buildPickerRow(
-                label: context.strings.placeCategory,
-                value: _category == null
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _category!.icon,
-                            size: 18,
-                            color: _category!.strongColor,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Flexible(
-                            child: Text(
-                              context.categoryLabel(_category!),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                onTap: _pickCategory,
-              ),
-              if (_showCategoryError)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xs),
-                  child: Text(
-                    context.strings.placeCategoryRequired,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: AppSpacing.md),
-              _buildPickerRow(
-                label: context.strings.accessibilityFacilities,
-                value: Text(
-                  _facilitySummary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    color: _facilities.isEmpty
-                        ? Theme.of(context).colorScheme.onSurfaceVariant
-                        : Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-                onTap: _pickFacilities,
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              if (_point case final point?) ...[
-                Text(
-                  context.strings.location,
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                _buildLocationPreview(theme, point),
-                const SizedBox(height: AppSpacing.xxl),
-              ],
-              FilledButton(
-                onPressed: _submitting || _locating || _point == null
-                    ? null
-                    : _submit,
-                child: _submitting
-                    ? SkeletonBlock(
-                        width: 70,
-                        height: 16,
-                        label: context.strings.publishingPost,
-                      )
-                    : Text(context.strings.publishPost),
-              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildStepProgress(ThemeData theme) {
+    final strings = context.strings;
+    final colors = theme.colorScheme;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppMotion.slow;
+    return Column(
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _showLocation ? strings.postLocationStep : strings.postDetailsStep,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          spacing: AppSpacing.sm,
+          children: [
+            for (final color in [
+              _showLocation ? AppColors.success600 : colors.primary,
+              _showLocation ? colors.primary : colors.onSurfaceVariant,
+            ])
+              Expanded(
+                child: AnimatedContainer(
+                  duration: duration,
+                  curve: Curves.easeInOutCubic,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetailsStep(ThemeData theme) {
+    return Form(
+      key: _formKey,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.page,
+          vertical: AppSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildPhotos(),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              context.strings.coverHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            TextFormField(
+              controller: _name,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: context.strings.placeName,
+                hintText: context.strings.placeNameExample,
+              ),
+              validator: (value) {
+                final text = value?.trim() ?? '';
+                if (text.isEmpty) return context.strings.placeNameRequired;
+                if (text.length > 120) return context.strings.maxPlaceName;
+                return null;
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _story,
+              maxLines: 5,
+              minLines: 3,
+              decoration: InputDecoration(
+                labelText: context.strings.placeStory,
+                hintText: context.strings.placeStoryHint,
+                alignLabelWithHint: true,
+              ),
+              validator: (value) => (value?.trim() ?? '').isEmpty
+                  ? context.strings.placeStoryRequired
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            _buildPickerRow(
+              label: context.strings.placeCategory,
+              value: _category == null
+                  ? null
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _category!.icon,
+                          size: 18,
+                          color: _category!.strongColor,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            context.categoryLabel(_category!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+              onTap: _pickCategory,
+            ),
+            if (_showCategoryError)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  context.strings.placeCategoryRequired,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ),
+            const SizedBox(height: AppSpacing.md),
+            _buildPickerRow(
+              label: context.strings.accessibilityFacilities,
+              value: Text(
+                _facilitySummary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  color: _facilities.isEmpty
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              onTap: _pickFacilities,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLocationStep(ThemeData theme) {
+    if (_locating && _point == null) {
+      final strings = context.strings;
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.page),
+          child: Semantics(
+            liveRegion: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LivingBlob(state: LivingBlobState.loading, size: 112),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  strings.fetchingLocation,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  strings.postLocationLoadingHint,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.page,
+            vertical: AppSpacing.lg,
+          ),
+          sliver: SliverToBoxAdapter(child: _buildLocationNotice(theme)),
+        ),
+        if (_point case final point?)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.page,
+              0,
+              AppSpacing.page,
+              AppSpacing.lg,
+            ),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) => SliverToBoxAdapter(
+                child: SizedBox(
+                  height: max(
+                    220.0,
+                    constraints.viewportMainAxisExtent -
+                        constraints.precedingScrollExtent -
+                        AppSpacing.lg,
+                  ),
+                  child: _buildLocationPreview(theme, point),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -703,24 +870,29 @@ class _CreatePostPageState extends State<CreatePostPage>
               const LivingBlob(state: LivingBlobState.contribution, size: 64),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _locationStatus,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: AppColors.ink,
+          if (_point == null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _locationStatus,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: AppColors.ink,
+                ),
               ),
             ),
-          ),
-          if (action != null)
-            TextButton(
+          ],
+          if (action != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            FilledButton(
               onPressed: onAction,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary700,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary700,
+                foregroundColor: AppColors.inkInverse,
               ),
               child: Text(action),
             ),
+          ],
         ],
       ),
     );
@@ -729,76 +901,140 @@ class _CreatePostPageState extends State<CreatePostPage>
   Widget _buildLocationPreview(ThemeData theme, LatLng point) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.card),
-      child: SizedBox(
-        height: 150,
-        child: Stack(
-          fit: StackFit.expand,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          FlutterMap(
+            key: ValueKey(point),
+            options: MapOptions(
+              backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+              initialCenter: point,
+              initialZoom: 16,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.none,
+              ),
+            ),
+            children: [
+              TileLayer(
+                tileBuilder: themedMapTile,
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.hci_flutter',
+                maxNativeZoom: 19,
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: point,
+                    width: 88,
+                    height: 88,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        const _LocationRadar(),
+                        Transform.translate(
+                          // Keep the tip of the pin on the map coordinate.
+                          offset: const Offset(0, -15),
+                          child: Icon(
+                            Icons.location_on,
+                            size: 36,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Positioned(
+            left: AppSpacing.sm,
+            bottom: AppSpacing.sm,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                child: Text(
+                  context.strings.postLocationPreview,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocationRadar extends StatefulWidget {
+  const _LocationRadar();
+
+  @override
+  State<_LocationRadar> createState() => _LocationRadarState();
+}
+
+class _LocationRadarState extends State<_LocationRadar>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return _ring(color, 0.35);
+    }
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (context, _) => Stack(
+          alignment: Alignment.center,
           children: [
-            FlutterMap(
-              key: ValueKey(point),
-              options: MapOptions(
-                backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-                initialCenter: point,
-                initialZoom: 16,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.none,
-                ),
-              ),
-              children: [
-                TileLayer(
-                  tileBuilder: themedMapTile,
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.example.hci_flutter',
-                  maxNativeZoom: 19,
-                ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: point,
-                      width: 40,
-                      height: 40,
-                      child: Icon(
-                        Icons.location_on,
-                        size: 36,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            Positioned(
-              top: AppSpacing.sm,
-              right: AppSpacing.sm,
-              child: IconButton.filledTonal(
-                onPressed: _locating || _submitting ? null : _locate,
-                tooltip: context.strings.refreshLocation,
-                icon: const Icon(Icons.my_location_rounded),
-              ),
-            ),
-            Positioned(
-              left: AppSpacing.sm,
-              bottom: AppSpacing.sm,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: Text(
-                    context.strings.postLocationPreview,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            _ring(color, _pulse.value),
+            _ring(color, (_pulse.value + 0.5) % 1),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ring(Color color, double progress) {
+    return SizedBox.square(
+      dimension: 16 + 64 * progress,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: color.withValues(alpha: 0.6 * (1 - progress)),
+            width: 2,
+          ),
         ),
       ),
     );

@@ -1,15 +1,20 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_map/flutter_map.dart' show FlutterMap, MarkerLayer;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hci_flutter/core/data/place_repository.dart';
 import 'package:hci_flutter/core/location/location_service.dart';
+import 'package:hci_flutter/design_system/app_colors.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/design_system/app_tokens.dart';
 import 'package:hci_flutter/features/create/create_post_page.dart';
 import 'package:hci_flutter/models/place_category.dart';
 import 'package:hci_flutter/models/route.dart';
+import 'package:hci_flutter/widgets/living_blob.dart';
 
 import 'fakes/fake_place_repository.dart';
 
@@ -22,6 +27,7 @@ class _FakeLocationService extends Fake implements LocationService {
   int reads = 0;
   double latitude = -6.2;
   double accuracy = 8;
+  Completer<void>? pendingFix;
 
   @override
   Future<LocationAccess> checkAccess({bool request = false}) async {
@@ -38,6 +44,7 @@ class _FakeLocationService extends Fake implements LocationService {
   @override
   Future<LocationFix> readCurrentPosition() async {
     reads++;
+    await pendingFix?.future;
     return LocationFix(
       coordinate: Coordinate(latitude: latitude, longitude: 106.9),
       accuracyMeters: accuracy,
@@ -56,74 +63,200 @@ void main() {
     extension: 'png',
   );
 
-  Widget wrap(PlaceRepository repository, LocationService location) =>
-      MaterialApp(
-        theme: AppTheme.light,
-        home: CreatePostPage(
-          repository: repository,
-          initialPhoto: photo,
-          locationService: location,
-        ),
-      );
+  Widget reduceMotion(BuildContext context, Widget? child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: true),
+    child: child!,
+  );
 
-  Future<void> scrollTo(
-    WidgetTester tester,
-    String text, {
-    double delta = 150,
-  }) async {
-    await tester.scrollUntilVisible(
-      find.text(text),
-      delta,
-      scrollable: find.byType(Scrollable).first,
-    );
+  Widget wrap(
+    PlaceRepository repository,
+    LocationService location, {
+    bool animate = false,
+  }) => MaterialApp(
+    theme: AppTheme.light,
+    builder: animate ? null : reduceMotion,
+    home: CreatePostPage(
+      repository: repository,
+      initialPhoto: photo,
+      locationService: location,
+    ),
+  );
+
+  final radarRings = find.descendant(
+    of: find.byType(MarkerLayer),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).shape == BoxShape.circle,
+    ),
+  );
+
+  Future<void> scrollTo(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('form menampilkan isian dan lokasi otomatis', (tester) async {
-    final location = _FakeLocationService();
-    await tester.pumpWidget(wrap(FakePlaceRepository(), location));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Detail Postingan'), findsOneWidget);
-    expect(find.text('Bagikan dari tempat kamu berada'), findsOneWidget);
-    expect(find.text('Lokasi siap'), findsOneWidget);
-    expect(find.text('Gunakan lokasi saya'), findsNothing);
-    expect(location.requests, 0);
-    expect(find.text('Nama tempat'), findsOneWidget);
-    expect(find.textContaining('Cerita'), findsOneWidget);
+  Future<void> fillDetails(
+    WidgetTester tester, {
+    String category = 'Wisata',
+  }) async {
+    await tester.enterText(find.byType(TextFormField).at(0), 'Taman Suropati');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'Jalur masuk landai.',
+    );
     await scrollTo(tester, 'Kategori Tempat');
-    expect(find.text('Kategori Tempat'), findsOneWidget);
-
     await tester.tap(find.text('Kategori Tempat'));
     await tester.pumpAndSettle();
     expect(find.text('Pusat Perbelanjaan'), findsNothing);
-    await tester.tap(find.text('Wisata'));
+    await tester.tap(find.text(category));
     await tester.pump();
     await tester.tap(find.text('Pilih'));
     await tester.pumpAndSettle();
-    expect(find.text('Wisata'), findsOneWidget);
+  }
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+  Future<void> openLocationStep(WidgetTester tester) async {
+    await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('dua langkah menjaga isian dan menganimasikan progres', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final location = _FakeLocationService();
+    await tester.pumpWidget(
+      wrap(FakePlaceRepository(), location, animate: true),
+    );
+    await tester.pumpAndSettle();
+
+    Color? segmentColor(int index) {
+      final segment = find.descendant(
+        of: find.byType(AnimatedContainer).at(index),
+        matching: find.byType(DecoratedBox),
+      );
+      return (tester.widget<DecoratedBox>(segment).decoration as BoxDecoration)
+          .color;
+    }
+
+    final colors = AppTheme.light.colorScheme;
+    expect(find.text('Detail Postingan'), findsOneWidget);
+    expect(find.text('Bagikan dari tempat kamu berada'), findsNothing);
+    final detailsStep = find.text('1/2 — Ceritakan tempatnya');
+    final firstSegment = find.byType(AnimatedContainer).first;
+    expect(segmentColor(0), colors.primary);
+    expect(segmentColor(1), colors.onSurfaceVariant);
+    expect(tester.widget<Text>(detailsStep).style?.color, segmentColor(1));
+    expect(
+      tester.getBottomLeft(detailsStep).dy,
+      lessThan(tester.getTopLeft(firstSegment).dy),
+    );
+    expect(
+      tester.getBottomLeft(firstSegment).dy,
+      lessThan(
+        tester.getTopLeft(find.widgetWithText(FilledButton, 'Berikutnya')).dy,
+      ),
+    );
+
+    await openLocationStep(tester);
+    expect(find.text('Detail Postingan'), findsOneWidget);
+    expect(location.reads, 0);
+
+    await fillDetails(tester);
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(segmentColor(0), isNot(anyOf(colors.primary, AppColors.success600)));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(segmentColor(0), AppColors.success600);
+    expect(segmentColor(1), colors.primary);
+    expect(find.text('2/2 — Cek lokasi postingan'), findsOneWidget);
     expect(find.text('Lokasi'), findsOneWidget);
+    expect(find.text('Bagikan dari tempat kamu berada'), findsOneWidget);
     expect(find.text('Lokasi postingan'), findsOneWidget);
+    expect(find.text('Lokasi siap'), findsNothing);
+    expect(find.text('Gunakan lokasi saya'), findsNothing);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(location.requests, 0);
+    expect(location.reads, 1);
+    final map = find.byType(FlutterMap);
+    final viewport = tester.getRect(find.byType(CustomScrollView));
+    final mapTop = tester.getTopLeft(map).dy;
+    expect(
+      tester.getSize(map).height,
+      closeTo(viewport.bottom - mapTop - AppSpacing.lg, 0.01),
+      reason: 'Map should fill the remaining body above the footer.',
+    );
+    expect(radarRings, findsNWidgets(2));
+    final ringSize = tester.getSize(radarRings.first);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getSize(radarRings.first), isNot(ringSize));
+
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    await tester.pump();
+    expect(tester.getSize(map).height, 220);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(segmentColor(0), isNot(anyOf(colors.primary, AppColors.success600)));
+    await tester.pumpAndSettle();
+    expect(segmentColor(0), colors.primary);
+    expect(segmentColor(1), colors.onSurfaceVariant);
+    expect(find.text('Taman Suropati'), findsOneWidget);
+    expect(find.text('Jalur masuk landai.'), findsOneWidget);
+    expect(find.text('Wisata'), findsOneWidget);
+    expect(find.text('Tinggalkan postingan?'), findsNothing);
+  });
+
+  testWidgets('loader tampil di tengah sampai lokasi tersedia', (tester) async {
+    final pendingFix = Completer<void>();
+    final location = _FakeLocationService()..pendingFix = pendingFix;
+    await tester.pumpWidget(
+      wrap(FakePlaceRepository(), location, animate: true),
+    );
+    await fillDetails(tester);
+    await tester.tap(find.text('Berikutnya'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final blob = find.byType(LivingBlob);
+    expect(tester.widget<LivingBlob>(blob).state, LivingBlobState.loading);
+    expect(find.text('Lagi mencari lokasimu…'), findsOneWidget);
+    expect(find.text('Bagikan dari tempat kamu berada'), findsNothing);
+    expect(find.byType(FlutterMap), findsNothing);
+    final cta = find.widgetWithText(FilledButton, 'Posting');
+    expect(tester.widget<FilledButton>(cta).onPressed, isNull);
+
+    pendingFix.complete();
+    await tester.pump();
+    expect(find.text('Lagi mencari lokasimu…'), findsNothing);
+    expect(find.text('Bagikan dari tempat kamu berada'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(tester.widget<FilledButton>(cta).onPressed, isNotNull);
   });
 
   testWidgets('izin lokasi diminta setelah tombol ditekan', (tester) async {
     final location = _FakeLocationService(access: LocationAccess.requestable);
     await tester.pumpWidget(wrap(FakePlaceRepository(), location));
     await tester.pumpAndSettle();
+    await fillDetails(tester);
+    await openLocationStep(tester);
 
     expect(location.requests, 0);
     expect(location.reads, 0);
-    await tester.tap(find.text('Gunakan lokasi saya'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Gunakan lokasi saya'));
     await tester.pumpAndSettle();
 
     expect(location.requests, 1);
     expect(location.reads, 1);
-    expect(find.text('Lokasi siap'), findsOneWidget);
+    expect(find.text('Lokasi postingan'), findsOneWidget);
+    expect(find.text('Lokasi siap'), findsNothing);
     expect(find.text('Bagikan dari tempat kamu berada'), findsOneWidget);
     expect(find.text('Gunakan lokasi saya'), findsNothing);
+    expect(radarRings, findsOneWidget);
   });
 
   testWidgets('izin diblokir dan GPS kurang akurat bisa dipulihkan', (
@@ -132,8 +265,10 @@ void main() {
     final location = _FakeLocationService(access: LocationAccess.blocked);
     await tester.pumpWidget(wrap(FakePlaceRepository(), location));
     await tester.pumpAndSettle();
+    await fillDetails(tester);
+    await openLocationStep(tester);
 
-    await tester.tap(find.text('Buka pengaturan'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Buka pengaturan'));
     expect(location.settingsOpened, 1);
     location.access = LocationAccess.granted;
     location.accuracy = 100;
@@ -142,19 +277,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('belum cukup akurat'), findsOneWidget);
-    await scrollTo(tester, 'Posting');
     expect(
       tester
           .widget<FilledButton>(find.widgetWithText(FilledButton, 'Posting'))
           .onPressed,
       isNull,
     );
-    await scrollTo(tester, 'Coba lagi', delta: -150);
     location.accuracy = 10;
-    await tester.tap(find.text('Coba lagi'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Coba lagi'));
     await tester.pumpAndSettle();
-    await scrollTo(tester, 'Lokasi siap', delta: -150);
-    expect(find.text('Lokasi siap'), findsOneWidget);
+    expect(find.text('Lokasi postingan'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsNothing);
     expect(location.requests, 0);
   });
 
@@ -166,6 +299,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
+        builder: reduceMotion,
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async {
@@ -188,19 +322,7 @@ void main() {
     await tester.tap(find.text('buka'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'Taman Suropati');
-    await tester.enterText(
-      find.byType(TextFormField).at(1),
-      'Jalur masuk landai.',
-    );
-
-    await scrollTo(tester, 'Kategori Tempat');
-    await tester.tap(find.text('Kategori Tempat'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kuliner'));
-    await tester.pump();
-    await tester.tap(find.text('Pilih'));
-    await tester.pumpAndSettle();
+    await fillDetails(tester, category: 'Kuliner');
 
     await scrollTo(tester, 'Fasilitas Disabilitas');
     await tester.tap(find.text('Fasilitas Disabilitas'));
@@ -210,7 +332,7 @@ void main() {
     await tester.tap(find.text('Pilih'));
     await tester.pumpAndSettle();
 
-    await scrollTo(tester, 'Posting');
+    await openLocationStep(tester);
     location.latitude = -6.21;
     await tester.tap(find.text('Posting'));
     await tester.pumpAndSettle();
