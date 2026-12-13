@@ -214,7 +214,7 @@ class _Cover extends StatelessWidget {
       image: true,
       label: context.strings.photoNumber((post.placeName).toString()),
       child: AspectRatio(
-        aspectRatio: 4 / 3,
+        aspectRatio: 1,
         child: Stack(
           fit: StackFit.expand,
           children: [

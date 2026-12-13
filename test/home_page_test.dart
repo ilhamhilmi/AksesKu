@@ -178,6 +178,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Detail Tempat'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Laporkan'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Laporkan'), findsOneWidget);
   });
 

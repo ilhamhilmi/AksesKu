@@ -88,6 +88,8 @@ void main() {
     await pumpDetail(tester);
 
     expect(find.text('1/3'), findsOneWidget);
+    final carousel = tester.getSize(find.byType(PageView));
+    expect(carousel.width, carousel.height);
 
     await tester.tap(find.byTooltip('Foto berikutnya'));
     await tester.pumpAndSettle();
@@ -166,6 +168,7 @@ void main() {
         'Komentar tambahan nomor $i',
       );
       await tester.ensureVisible(send);
+      await tester.pumpAndSettle();
       await tester.tap(send);
       await tester.pump();
     }

@@ -17,6 +17,8 @@ void main() {
     expect(find.text('Buat Postingan'), findsOneWidget);
     expect(find.byTooltip('Buka galeri'), findsOneWidget);
     expect(find.bySemanticsLabel('Ambil foto'), findsOneWidget);
+    final frame = tester.getSize(find.byType(AspectRatio));
+    expect(frame.width, frame.height);
     // Tidak ada kamera, jadi tidak ada pratinjau.
     expect(find.bySemanticsLabel('Pratinjau kamera'), findsNothing);
   });

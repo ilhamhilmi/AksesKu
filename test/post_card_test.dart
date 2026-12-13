@@ -59,6 +59,8 @@ void main() {
     expect(find.text('Toilet aksesibel'), findsOneWidget);
     expect(find.text('Lihat Detail'), findsOneWidget);
     expect(find.text('Navigasi'), findsOneWidget);
+    final cover = tester.getSize(find.byType(AspectRatio));
+    expect(cover.width, cover.height);
 
     await tester.tap(find.text('Lihat Detail'));
     await tester.tap(find.text('Navigasi'));

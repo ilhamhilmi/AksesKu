@@ -70,6 +70,7 @@ void main() {
           .first;
       final unlike = find.byTooltip('Batalkan suka');
       await tester.scrollUntilVisible(unlike, 160, scrollable: detailScroll);
+      await tester.pumpAndSettle();
       await tester.tap(unlike);
       await tester.pumpAndSettle();
       final ownComment = find.text('Komentar dari detail');
@@ -78,6 +79,7 @@ void main() {
         160,
         scrollable: detailScroll,
       );
+      await tester.pumpAndSettle();
       expect(find.byTooltip('Hapus komentar'), findsOneWidget);
       await tester.longPress(ownComment);
       await tester.pumpAndSettle();

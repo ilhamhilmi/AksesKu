@@ -346,8 +346,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
               Expanded(
                 child: Center(
                   child: AspectRatio(
-                    // 4:3 dalam orientasi portrait.
-                    aspectRatio: 3 / 4,
+                    aspectRatio: 1,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.card),
                       child: ColoredBox(
@@ -507,7 +506,7 @@ class _CreatePageState extends State<CreatePage> with WidgetsBindingObserver {
   }
 }
 
-/// Pratinjau kamera yang dipotong mengikuti bingkai 3:4 (4:3 portrait).
+/// Pratinjau kamera yang dipotong mengikuti bingkai persegi.
 class _CameraPreview extends StatelessWidget {
   const _CameraPreview({required this.controller});
 
@@ -524,8 +523,7 @@ class _CameraPreview extends StatelessWidget {
       child: FittedBox(
         fit: BoxFit.cover,
         child: SizedBox(
-          width: size.height,
-          height: size.width,
+          width: size.width,
           child: CameraPreview(controller),
         ),
       ),

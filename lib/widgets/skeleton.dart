@@ -106,7 +106,7 @@ class PostSkeleton extends StatelessWidget {
               count: 1,
             ),
             const AspectRatio(
-              aspectRatio: 4 / 3,
+              aspectRatio: 1,
               child: SkeletonBlock(radius: AppRadius.input),
             ),
             const Align(

@@ -631,7 +631,7 @@ class _PhotoCarouselState extends State<_PhotoCarousel> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: AspectRatio(
-        aspectRatio: 4 / 3,
+        aspectRatio: 1,
         child: Stack(
           fit: StackFit.expand,
           children: [

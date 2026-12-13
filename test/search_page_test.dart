@@ -251,6 +251,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ramp landai'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await typeQuery(tester, 'taman');
 
     await tester.tap(find.byTooltip('Fasilitas'));
