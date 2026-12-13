@@ -13,22 +13,36 @@ import 'package:hci_flutter/models/route.dart';
 
 import 'fakes/fake_place_repository.dart';
 
-class _FakeLocationService implements LocationService {
-  const _FakeLocationService();
+class _FakeLocationService extends Fake implements LocationService {
+  _FakeLocationService({this.access = LocationAccess.granted});
+
+  LocationAccess access;
+  int requests = 0;
+  int settingsOpened = 0;
+  int reads = 0;
+  double latitude = -6.2;
+  double accuracy = 8;
 
   @override
-  Future<void> ensurePermission() async {}
+  Future<LocationAccess> checkAccess({bool request = false}) async {
+    if (request) {
+      requests++;
+      access = LocationAccess.granted;
+    }
+    return access;
+  }
 
   @override
-  Future<void> openAppSettings() async {}
+  Future<void> openAppSettings() async => settingsOpened++;
 
   @override
-  Stream<LocationFix> watchPosition() => Stream.value(
-    const LocationFix(
-      coordinate: Coordinate(latitude: -6.2, longitude: 106.9),
-      accuracyMeters: 8,
-    ),
-  );
+  Future<LocationFix> readCurrentPosition() async {
+    reads++;
+    return LocationFix(
+      coordinate: Coordinate(latitude: latitude, longitude: 106.9),
+      accuracyMeters: accuracy,
+    );
+  }
 }
 
 void main() {
@@ -42,22 +56,42 @@ void main() {
     extension: 'png',
   );
 
-  Widget wrap(PlaceRepository repository) => MaterialApp(
-    theme: AppTheme.light,
-    home: CreatePostPage(
-      repository: repository,
-      initialPhoto: photo,
-      locationService: const _FakeLocationService(),
-    ),
-  );
+  Widget wrap(PlaceRepository repository, LocationService location) =>
+      MaterialApp(
+        theme: AppTheme.light,
+        home: CreatePostPage(
+          repository: repository,
+          initialPhoto: photo,
+          locationService: location,
+        ),
+      );
+
+  Future<void> scrollTo(
+    WidgetTester tester,
+    String text, {
+    double delta = 150,
+  }) async {
+    await tester.scrollUntilVisible(
+      find.text(text),
+      delta,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('form menampilkan isian dan lokasi otomatis', (tester) async {
-    await tester.pumpWidget(wrap(FakePlaceRepository()));
+    final location = _FakeLocationService();
+    await tester.pumpWidget(wrap(FakePlaceRepository(), location));
     await tester.pumpAndSettle();
 
     expect(find.text('Detail Postingan'), findsOneWidget);
+    expect(find.text('Bagikan dari tempat kamu berada'), findsOneWidget);
+    expect(find.text('Lokasi siap'), findsOneWidget);
+    expect(find.text('Gunakan lokasi saya'), findsNothing);
+    expect(location.requests, 0);
     expect(find.text('Nama tempat'), findsOneWidget);
     expect(find.textContaining('Cerita'), findsOneWidget);
+    await scrollTo(tester, 'Kategori Tempat');
     expect(find.text('Kategori Tempat'), findsOneWidget);
 
     await tester.tap(find.text('Kategori Tempat'));
@@ -72,13 +106,61 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(find.text('Lokasi'), findsOneWidget);
-    expect(find.text('Lokasi kamu'), findsOneWidget);
+    expect(find.text('Lokasi postingan'), findsOneWidget);
   });
 
-  testWidgets('kirim meneruskan isian ke repository lalu menutup halaman', (
+  testWidgets('izin lokasi diminta setelah tombol ditekan', (tester) async {
+    final location = _FakeLocationService(access: LocationAccess.requestable);
+    await tester.pumpWidget(wrap(FakePlaceRepository(), location));
+    await tester.pumpAndSettle();
+
+    expect(location.requests, 0);
+    expect(location.reads, 0);
+    await tester.tap(find.text('Gunakan lokasi saya'));
+    await tester.pumpAndSettle();
+
+    expect(location.requests, 1);
+    expect(location.reads, 1);
+    expect(find.text('Lokasi siap'), findsOneWidget);
+    expect(find.text('Bagikan dari tempat kamu berada'), findsOneWidget);
+    expect(find.text('Gunakan lokasi saya'), findsNothing);
+  });
+
+  testWidgets('izin diblokir dan GPS kurang akurat bisa dipulihkan', (
     tester,
   ) async {
+    final location = _FakeLocationService(access: LocationAccess.blocked);
+    await tester.pumpWidget(wrap(FakePlaceRepository(), location));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Buka pengaturan'));
+    expect(location.settingsOpened, 1);
+    location.access = LocationAccess.granted;
+    location.accuracy = 100;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('belum cukup akurat'), findsOneWidget);
+    await scrollTo(tester, 'Posting');
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Posting'))
+          .onPressed,
+      isNull,
+    );
+    await scrollTo(tester, 'Coba lagi', delta: -150);
+    location.accuracy = 10;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'Lokasi siap', delta: -150);
+    expect(find.text('Lokasi siap'), findsOneWidget);
+    expect(location.requests, 0);
+  });
+
+  testWidgets('posting cek ulang lokasi dan memperbarui pin', (tester) async {
     final repository = FakePlaceRepository();
+    final location = _FakeLocationService();
     bool? result;
 
     await tester.pumpWidget(
@@ -92,7 +174,7 @@ void main() {
                   builder: (_) => CreatePostPage(
                     repository: repository,
                     initialPhoto: photo,
-                    locationService: const _FakeLocationService(),
+                    locationService: location,
                   ),
                 ),
               );
@@ -112,6 +194,7 @@ void main() {
       'Jalur masuk landai.',
     );
 
+    await scrollTo(tester, 'Kategori Tempat');
     await tester.tap(find.text('Kategori Tempat'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kuliner'));
@@ -119,6 +202,7 @@ void main() {
     await tester.tap(find.text('Pilih'));
     await tester.pumpAndSettle();
 
+    await scrollTo(tester, 'Fasilitas Disabilitas');
     await tester.tap(find.text('Fasilitas Disabilitas'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ramp landai'));
@@ -126,8 +210,17 @@ void main() {
     await tester.tap(find.text('Pilih'));
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+    await scrollTo(tester, 'Posting');
+    location.latitude = -6.21;
+    await tester.tap(find.text('Posting'));
     await tester.pumpAndSettle();
+    expect(repository.lastPostLatitude, isNull);
+    expect(find.textContaining('Cek pin terbaru'), findsOneWidget);
+    expect(result, isNull);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    location.latitude = -6.2101;
     await tester.tap(find.text('Posting'));
     await tester.pumpAndSettle();
 
@@ -135,7 +228,7 @@ void main() {
     expect(repository.lastPostCategory, PlaceCategory.kuliner);
     expect(repository.lastPostDescription, 'Jalur masuk landai.');
     expect(repository.lastPostPhotos, hasLength(1));
-    expect(repository.lastPostLatitude, -6.2);
+    expect(repository.lastPostLatitude, -6.2101);
     expect(result, isTrue);
   });
 
@@ -155,7 +248,7 @@ void main() {
                   builder: (_) => CreatePostPage(
                     repository: FakePlaceRepository(),
                     initialPhoto: photo,
-                    locationService: const _FakeLocationService(),
+                    locationService: _FakeLocationService(),
                   ),
                 ),
               );

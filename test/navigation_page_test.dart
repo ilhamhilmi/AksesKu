@@ -53,7 +53,7 @@ const _route = WalkingRoute(
   ],
 );
 
-class _FakeLocationService implements LocationService {
+class _FakeLocationService extends Fake implements LocationService {
   _FakeLocationService({this.error, this.fixes = const []});
 
   final String? error;

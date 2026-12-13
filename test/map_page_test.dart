@@ -10,7 +10,7 @@ import 'package:hci_flutter/widgets/post_card.dart';
 
 import 'fakes/fake_place_repository.dart';
 
-class _FakeLocationService implements LocationService {
+class _FakeLocationService extends Fake implements LocationService {
   @override
   Future<void> ensurePermission() async {}
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,6 +11,7 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/facility.dart';
 import '../../models/place_category.dart';
+import '../../widgets/living_blob.dart';
 import '../../widgets/photo_source_sheet.dart';
 import '../../widgets/skeleton.dart';
 import '../../l10n/l10n.dart';
@@ -33,8 +35,11 @@ class CreatePostPage extends StatefulWidget {
   State<CreatePostPage> createState() => _CreatePostPageState();
 }
 
-class _CreatePostPageState extends State<CreatePostPage> {
+class _CreatePostPageState extends State<CreatePostPage>
+    with WidgetsBindingObserver {
   static const _maxPhotos = 3;
+  static const _maxAccuracyMeters = 50.0;
+  static const _locationChangeMeters = 50.0;
 
   /// Enum database belum punya SHOPPING, jadi Pusat Perbelanjaan disembunyikan.
   static final _categories = [
@@ -54,56 +59,101 @@ class _CreatePostPageState extends State<CreatePostPage> {
 
   PlaceCategory? _category;
   bool _showCategoryError = false;
-  double? _latitude;
-  double? _longitude;
-  bool _locating = true;
+  LocationAccess? _locationAccess;
+  LatLng? _point;
+  bool _locating = false;
   bool _submitting = false;
   String? _locationError;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _photos.add(widget.initialPhoto);
     _locate();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _name.dispose();
     _story.dispose();
     super.dispose();
   }
 
-  Future<void> _locate() async {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _locationAccess == LocationAccess.blocked &&
+        !_submitting) {
+      _locate();
+    }
+  }
+
+  Future<LatLng?> _locate({bool request = false}) async {
+    if (_locating) return null;
     setState(() {
       _locating = true;
       _locationError = null;
     });
 
+    LocationAccess? access;
+    LatLng? point;
+    String? message;
     try {
-      await _location.ensurePermission();
-      final fix = await _location.watchPosition().first.timeout(
-        const Duration(seconds: 15),
-      );
-      if (!mounted) return;
-      setState(() {
-        _latitude = fix.coordinate.latitude;
-        _longitude = fix.coordinate.longitude;
-        _locating = false;
-      });
+      access = await _location.checkAccess(request: request);
+      if (!mounted) return null;
+      // Android can report a permanent denial as denied on a plain check.
+      if (!request &&
+          _locationAccess == LocationAccess.blocked &&
+          access == LocationAccess.requestable) {
+        access = LocationAccess.blocked;
+      }
+      if (access == LocationAccess.granted) {
+        final fix = await _location.readCurrentPosition();
+        if (!mounted) return null;
+        if (fix.accuracyMeters > 0 &&
+            fix.accuracyMeters <= _maxAccuracyMeters) {
+          point = LatLng(fix.coordinate.latitude, fix.coordinate.longitude);
+        } else {
+          message = context.strings.postLocationInaccurate;
+        }
+      }
     } on LocationException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _locating = false;
-        _locationError = error.message;
-      });
+      if (!mounted) return null;
+      message = context.localizeMessage(error.message);
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _locating = false;
-        _locationError =
-            'Lokasi belum tersedia. Pastikan GPS menyala lalu coba lagi.';
-      });
+      if (!mounted) return null;
+      message = context.strings.locationNotReady;
+    }
+    setState(() {
+      _locationAccess = access;
+      _point = point;
+      _locating = false;
+      _locationError = message;
+    });
+    return point;
+  }
+
+  String get _locationStatus {
+    final strings = context.strings;
+    if (_locating) return strings.fetchingLocation;
+    if (_locationError case final message?) return message;
+    return switch (_locationAccess) {
+      LocationAccess.granted => strings.postLocationReady,
+      LocationAccess.blocked =>
+        kIsWeb
+            ? strings.postLocationBrowserBlocked
+            : strings.locationPermissionPermanent,
+      _ => strings.postLocationPermissionNeeded,
+    };
+  }
+
+  Future<void> _openLocationSettings() async {
+    try {
+      await _location.openAppSettings();
+    } catch (_) {
+      if (mounted) _showMessage(context.strings.locationPermissionPermanent);
     }
   }
 
@@ -134,7 +184,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    final preview = _point;
+    if (_submitting || _locating || preview == null) return;
     final formValid = _formKey.currentState?.validate() ?? false;
     final category = _category;
     if (category == null) {
@@ -143,23 +194,32 @@ class _CreatePostPageState extends State<CreatePostPage> {
     }
     if (!formValid) return;
 
-    final latitude = _latitude;
-    final longitude = _longitude;
-    if (latitude == null || longitude == null) {
-      _showMessage(context.strings.locationNotLocked);
-      return;
-    }
-
+    FocusScope.of(context).unfocus();
+    final name = _name.text.trim();
+    final description = _story.text.trim();
+    final facilities = Set<Facility>.of(_facilities);
+    final photos = List<PostPhoto>.of(_photos);
     setState(() => _submitting = true);
     try {
+      final point = await _locate();
+      if (!mounted) return;
+      if (point == null) {
+        _showMessage(_locationStatus);
+        return;
+      }
+      if (const Distance().as(LengthUnit.Meter, preview, point) >
+          _locationChangeMeters) {
+        _showMessage(context.strings.postLocationChanged);
+        return;
+      }
       await widget.repository.createPost(
-        name: _name.text.trim(),
+        name: name,
         category: category,
-        description: _story.text.trim(),
-        facilities: _facilities,
-        latitude: latitude,
-        longitude: longitude,
-        photos: _photos,
+        description: description,
+        facilities: facilities,
+        latitude: point.latitude,
+        longitude: point.longitude,
+        photos: photos,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -396,6 +456,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
               AppSpacing.xxxl,
             ),
             children: [
+              _buildLocationNotice(theme),
+              const SizedBox(height: AppSpacing.xl),
               _buildPhotos(),
               const SizedBox(height: AppSpacing.sm),
               Text(
@@ -485,12 +547,19 @@ class _CreatePostPageState extends State<CreatePostPage> {
                 onTap: _pickFacilities,
               ),
               const SizedBox(height: AppSpacing.xl),
-              Text(context.strings.location, style: theme.textTheme.titleSmall),
-              const SizedBox(height: AppSpacing.sm),
-              _buildLocation(theme),
-              const SizedBox(height: AppSpacing.xxl),
+              if (_point case final point?) ...[
+                Text(
+                  context.strings.location,
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _buildLocationPreview(theme, point),
+                const SizedBox(height: AppSpacing.xxl),
+              ],
               FilledButton(
-                onPressed: _submitting ? null : _submit,
+                onPressed: _submitting || _locating || _point == null
+                    ? null
+                    : _submit,
                 child: _submitting
                     ? SkeletonBlock(
                         width: 70,
@@ -578,45 +647,86 @@ class _CreatePostPageState extends State<CreatePostPage> {
     );
   }
 
-  Widget _buildLocation(ThemeData theme) {
-    if (_locating) {
-      return _locationBox(
-        Row(
-          children: [
-            SkeletonBlock(width: 18, height: 18),
-            SizedBox(width: AppSpacing.sm),
-            Expanded(child: Text(context.strings.fetchingLocation)),
-          ],
-        ),
-      );
-    }
+  Widget _buildLocationNotice(ThemeData theme) {
+    final strings = context.strings;
+    final (action, onAction) = switch (_locationAccess) {
+      _ when _locating || _submitting => (null, null),
+      LocationAccess.requestable => (
+        strings.postLocationUse,
+        () => _locate(request: true),
+      ),
+      LocationAccess.blocked when !kIsWeb => (
+        strings.openSettings,
+        _openLocationSettings,
+      ),
+      _ when _point == null => (strings.retry, _locate),
+      _ => (null, null),
+    };
 
-    if (_locationError != null) {
-      return _locationBox(
-        Row(
-          children: [
-            Icon(
-              Icons.location_off_outlined,
-              size: 18,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                context.localizeMessage(_locationError!),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        gradient: const LinearGradient(
+          colors: [AppColors.secondary50, AppColors.secondary200],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        strings.postLocationNoticeTitle,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      strings.postLocationNoticeBody,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
+              const LivingBlob(state: LivingBlobState.contribution, size: 64),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _locationStatus,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: AppColors.ink,
+              ),
             ),
-            TextButton(onPressed: _locate, child: Text(context.strings.retry)),
-          ],
-        ),
-      );
-    }
+          ),
+          if (action != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.primary700,
+              ),
+              child: Text(action),
+            ),
+        ],
+      ),
+    );
+  }
 
-    final point = LatLng(_latitude!, _longitude!);
-
+  Widget _buildLocationPreview(ThemeData theme, LatLng point) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.card),
       child: SizedBox(
@@ -661,7 +771,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
               top: AppSpacing.sm,
               right: AppSpacing.sm,
               child: IconButton.filledTonal(
-                onPressed: _locate,
+                onPressed: _locating || _submitting ? null : _locate,
                 tooltip: context.strings.refreshLocation,
                 icon: const Icon(Icons.my_location_rounded),
               ),
@@ -680,7 +790,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
                     vertical: AppSpacing.xs,
                   ),
                   child: Text(
-                    context.strings.yourLocation,
+                    context.strings.postLocationPreview,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurface,
                     ),
@@ -691,21 +801,6 @@ class _CreatePostPageState extends State<CreatePostPage> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _locationBox(Widget child) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.input),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: child,
     );
   }
 }

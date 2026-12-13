@@ -33,6 +33,11 @@ abstract interface class LocationService {
   /// Melempar [LocationException] bila pengguna menolak atau GPS mati.
   Future<void> ensurePermission();
 
+  Future<LocationAccess> checkAccess({bool request = false});
+
+  /// Baca posisi terbaru tanpa meminta izin.
+  Future<LocationFix> readCurrentPosition();
+
   /// Aliran posisi perangkat; berhenti saat langganan dibatalkan.
   Stream<LocationFix> watchPosition();
 
@@ -40,29 +45,24 @@ abstract interface class LocationService {
   Future<void> openAppSettings();
 }
 
+enum LocationAccess { granted, requestable, blocked }
+
 class GeolocatorLocationService implements LocationService {
   const GeolocatorLocationService();
 
   @override
   Future<void> ensurePermission() async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      throw const LocationException(
-        'Layanan lokasi perangkat mati. Nyalakan GPS lalu coba lagi.',
-      );
-    }
-
+    await _ensureServicesEnabled();
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
-
     if (permission == LocationPermission.deniedForever) {
       throw const LocationException(
         'Izin lokasi ditolak permanen. Aktifkan lewat Pengaturan aplikasi, '
         'lalu coba lagi.',
       );
     }
-
     if (permission == LocationPermission.denied ||
         permission == LocationPermission.unableToDetermine) {
       throw const LocationException(
@@ -70,6 +70,55 @@ class GeolocatorLocationService implements LocationService {
         'lagi.',
       );
     }
+  }
+
+  Future<void> _ensureServicesEnabled() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw const LocationException(
+        'Layanan lokasi perangkat mati. Nyalakan GPS lalu coba lagi.',
+      );
+    }
+  }
+
+  @override
+  Future<LocationAccess> checkAccess({bool request = false}) async {
+    var permission = await Geolocator.checkPermission();
+    if (request &&
+        (permission == LocationPermission.denied ||
+            permission == LocationPermission.unableToDetermine)) {
+      permission = await Geolocator.requestPermission();
+    }
+    return switch (permission) {
+      LocationPermission.always ||
+      LocationPermission.whileInUse => LocationAccess.granted,
+      LocationPermission.deniedForever => LocationAccess.blocked,
+      LocationPermission.denied ||
+      LocationPermission.unableToDetermine => LocationAccess.requestable,
+    };
+  }
+
+  @override
+  Future<LocationFix> readCurrentPosition() async {
+    await _ensureServicesEnabled();
+    final oldestAllowed = DateTime.now().subtract(const Duration(seconds: 5));
+    final position = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        timeLimit: Duration(seconds: 15),
+      ),
+    );
+    if (position.timestamp.isBefore(oldestAllowed)) {
+      throw const LocationException(
+        'Lokasi belum tersedia. Pastikan GPS menyala lalu coba lagi.',
+      );
+    }
+    return LocationFix(
+      coordinate: Coordinate(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      ),
+      accuracyMeters: position.accuracy,
+    );
   }
 
   @override
