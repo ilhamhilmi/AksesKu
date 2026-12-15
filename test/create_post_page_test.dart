@@ -324,8 +324,8 @@ void main() {
 
     await fillDetails(tester, category: 'Kuliner');
 
-    await scrollTo(tester, 'Fasilitas Disabilitas');
-    await tester.tap(find.text('Fasilitas Disabilitas'));
+    await scrollTo(tester, 'Fitur Aksesibilitas');
+    await tester.tap(find.text('Fitur Aksesibilitas'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ramp landai'));
     await tester.pump();
@@ -395,7 +395,7 @@ void main() {
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Keluar'));
+    await tester.tap(find.text('Buang'));
     await tester.pumpAndSettle();
     expect(find.text('Detail Postingan'), findsNothing);
     expect(result, isFalse);

@@ -163,7 +163,7 @@ void main() {
       osrmClient: _FakeOsrmClient(_route),
     );
     await settleNavigation(tester);
-    expect(find.text('Bahasa Suara Panduan').hitTestable(), findsOneWidget);
+    expect(find.text('Bahasa panduan suara').hitTestable(), findsOneWidget);
 
     await tester.tap(find.text('Panduan suara'));
     await tester.pump();
@@ -203,7 +203,7 @@ void main() {
     await tester.pump();
     expect(find.text('Menutup dalam 5 detik'), findsOneWidget);
     expect(
-      find.textContaining('Harap tetap berhati-hati di jalan.'),
+      find.textContaining('Tetap berhati-hati di jalan.'),
       findsOneWidget,
     );
     await tester.pump(const Duration(seconds: 4));

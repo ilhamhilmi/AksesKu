@@ -271,9 +271,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
         Row(
           spacing: AppSpacing.sm,
           children: [
-            for (final (language, label) in const [
-              ('id', 'Bahasa Indonesia'),
-              ('en', 'English (US)'),
+            for (final (language, flag, label) in const [
+              ('id', '🇮🇩', 'Bahasa Indonesia'),
+              ('en', '🇺🇸', 'English (US)'),
             ])
               Expanded(
                 child: Semantics(
@@ -293,7 +293,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         vertical: AppSpacing.sm,
                       ),
                     ),
-                    child: Text(label, textAlign: TextAlign.center),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: AppSpacing.xs,
+                      children: [
+                        Text(flag, style: const TextStyle(fontSize: 18)),
+                        Flexible(
+                          child: Text(label, textAlign: TextAlign.center),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

@@ -212,7 +212,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Urutkan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Paling Membantu'));
+    await tester.tap(find.text('Paling membantu'));
     await tester.pumpAndSettle();
 
     expect(repository.lastSort, PostSort.mostHelpful);

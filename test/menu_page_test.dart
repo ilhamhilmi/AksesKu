@@ -54,7 +54,7 @@ void main() {
       'Notifikasi',
       'Panduan Badge',
       'Aktivitas',
-      'Perizinan Aplikasi',
+      'Izin Aplikasi',
       'Bahasa',
       'Mode Gelap',
       'Tentang',
@@ -124,7 +124,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: BadgeGuidePage(totalLikes: 130)),
     );
-    expect(find.text('130 like · Level tertinggi tercapai'), findsOneWidget);
+    expect(find.text('130 like · Level tertinggi'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))

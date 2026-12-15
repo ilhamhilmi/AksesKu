@@ -9,7 +9,7 @@
   "onboardingNext": "Selanjutnya",
   "onboardingPrevious": "Sebelumnya",
   "onboardingSkip": "Lewati",
-  "onboardingContinueToSignIn": "Mulai Berbagi",
+  "onboardingContinueToSignIn": "Mulai sekarang",
   "onboardingProgress": "Langkah {step} dari 3",
   "@onboardingProgress": {
     "placeholders": {
@@ -45,7 +45,7 @@
   "createTab": "Buat postingan",
   "mapTab": "Peta",
   "active": "Aktif",
-  "voiceLanguage": "Bahasa Suara Panduan",
+  "voiceLanguage": "Bahasa panduan suara",
   "voiceUnavailable": "Panduan suara belum tersedia dalam bahasa ini di perangkatmu.",
   "category": "Kategori",
   "allCategories": "Semua Kategori",
@@ -82,7 +82,7 @@
   "noResults": "Tidak ada hasil.",
   "newest": "Terbaru",
   "oldest": "Terlama",
-  "mostHelpful": "Paling Membantu",
+  "mostHelpful": "Paling membantu",
   "close": "Tutup",
   "apply": "Terapkan",
   "takePhotoFailed": "Gagal mengambil foto.",
@@ -114,7 +114,7 @@
   "signOut": "Keluar",
   "noSelection": "Belum dipilih",
   "placeCategory": "Kategori Tempat",
-  "accessibilityFacilities": "Fasilitas Disabilitas",
+  "accessibilityFacilities": "Fitur Aksesibilitas",
   "choose": "Pilih",
   "postDetails": "Detail Postingan",
   "postContinueToLocation": "Berikutnya",
@@ -125,7 +125,7 @@
   "placeNameExample": "Contoh: Taman Suropati",
   "placeNameRequired": "Nama tempat wajib diisi.",
   "maxPlaceName": "Maksimal 120 karakter.",
-  "placeStory": "Cerita, Detail Jalur / Tempat",
+  "placeStory": "Cerita dan detail tempat",
   "placeStoryHint": "Bagaimana aksesibilitas tempat ini?",
   "placeStoryRequired": "Cerita wajib diisi.",
   "placeCategoryRequired": "Pilih kategori tempat.",
@@ -153,7 +153,7 @@
   "settings": "Pengaturan",
   "notifications": "Notifikasi",
   "badgeGuide": "Panduan Badge",
-  "appPermissions": "Perizinan Aplikasi",
+  "appPermissions": "Izin Aplikasi",
   "language": "Bahasa",
   "darkMode": "Mode Gelap",
   "about": "Tentang",
@@ -183,7 +183,7 @@
   "gold": "Emas",
   "bronze": "Perunggu",
   "badgeProgressUnavailable": "Progres belum tersedia. Coba buka kembali dari profil.",
-  "highestBadge": "{arg1} like · Level tertinggi tercapai",
+  "highestBadge": "{arg1} like · Level tertinggi",
   "@highestBadge": {
     "placeholders": {
       "arg1": {
@@ -268,7 +268,7 @@
   "loadingNotifications": "Memuat notifikasi",
   "noNotifications": "Belum ada notifikasi.",
   "noPosts": "Belum ada postingan.",
-  "profilePhotoUnavailable": "Foto tidak dapat dibuka. Periksa izin kamera atau pilih gambar lain.",
+  "profilePhotoUnavailable": "Foto tidak dapat dibuka. Pilih gambar lain.",
   "signInAgain": "Sesi berakhir. Silakan masuk kembali.",
   "editProfile": "Edit profil",
   "changeProfilePhoto": "Ubah foto profil",
@@ -283,12 +283,12 @@
   "posts": "Postingan",
   "notSignedIn": "Belum masuk.",
   "menu": "Menu",
-  "likes": "Like",
+  "likes": "Suka",
   "loadingProfile": "Memuat profil",
   "loadingMorePosts": "Memuat postingan berikutnya",
   "refreshingHome": "Memperbarui beranda",
   "beforeNavigation": "Sebelum memulai navigasi",
-  "routeNotice": "Rute ini mengarahkan Anda ke fasilitas jalur disabilitas, namun kami tidak menjamin seluruh jalur perjalanan dari titik awal Anda sepenuhnya aksesibel. Harap tetap berhati-hati di jalan.",
+  "routeNotice": "Rute ini mengarahkan kamu ke fasilitas aksesibel, tapi kami tidak menjamin seluruh jalur perjalanan dari titik awalmu sepenuhnya aksesibel. Tetap berhati-hati di jalan.",
   "routeNoticeCountdown": "Menutup dalam {arg1} detik",
   "@routeNoticeCountdown": {
     "placeholders": {
@@ -310,7 +310,7 @@
       }
     }
   },
-  "userLocation": "Lokasi Anda",
+  "userLocation": "Lokasi kamu",
   "liveNavigation": "Navigasi live",
   "locationAccuracy": "Akurasi ±{arg1} m",
   "@locationAccuracy": {
@@ -324,7 +324,7 @@
   "estimatedTime": "Estimasi",
   "routeFailed": "Rute gagal dihitung. Periksa koneksi internet, lalu coba lagi.",
   "recalculateRoute": "Hitung ulang rute",
-  "mapNotLoading": "Peta tidak dapat memuat gambar jalan. Petunjuk arah teks tetap bisa dipakai. Koordinat tujuan: {arg1}.",
+  "mapNotLoading": "Peta tidak dapat memuat ubin peta. Petunjuk arah teks tetap bisa dipakai. Koordinat tujuan: {arg1}.",
   "@mapNotLoading": {
     "placeholders": {
       "arg1": {
@@ -381,10 +381,10 @@
       }
     }
   },
-  "accessibilityHeading": "FASILITAS DISABILITAS",
+  "accessibilityHeading": "FITUR AKSESIBILITAS",
   "unlike": "Batalkan suka",
   "like": "Suka",
-  "likedByPeople": "Suka, {arg1} orang",
+  "likedByPeople": "{arg1} orang menyukai postingan ini",
   "@likedByPeople": {
     "placeholders": {
       "arg1": {
@@ -541,5 +541,5 @@
   "fullNameTooShort": "Nama lengkap minimal 2 karakter.",
   "usernameRequired": "Masukkan username.",
   "invalidUsername": "Gunakan 3–30 huruf kecil, angka, atau _. Titik hanya boleh di antara karakter tersebut.",
-  "leaveDraft": "Keluar"
+  "leaveDraft": "Buang"
 }
