@@ -2,14 +2,40 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_preferences.dart';
 import '../../core/config/browse_location.dart';
-import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../l10n/l10n.dart';
-import '../../widgets/living_blob.dart';
 import 'area_picker.dart';
+import 'onboarding_art.dart';
 
-class OnboardingPage extends StatelessWidget {
+class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
+
+  @override
+  State<OnboardingPage> createState() => _OnboardingPageState();
+}
+
+class _OnboardingPageState extends State<OnboardingPage> {
+  late final _pages = PageController(
+    initialPage: AppPreferences.of(context)!.onboardingStep.index,
+  );
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _goToPage(int page) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pages.jumpToPage(page);
+    } else {
+      _pages.animateToPage(
+        page,
+        duration: AppMotion.slow,
+        curve: AppMotion.easeSoft,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,189 +43,222 @@ class OnboardingPage extends StatelessWidget {
     final step = preferences.onboardingStep;
     if (step == OnboardingStep.complete) return const SizedBox.shrink();
 
-    final strings = context.strings;
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final (title, description, blob, tint) = switch (step) {
-      OnboardingStep.welcome => (
-        strings.onboardingWelcome,
-        strings.onboardingWelcomeBody,
-        LivingBlobState.welcome,
-        AppColors.primary100,
-      ),
-      OnboardingStep.appearance => (
-        strings.onboardingAppearance,
-        strings.onboardingAppearanceBody,
-        LivingBlobState.idle,
-        AppColors.sand100,
-      ),
-      _ => (
-        strings.onboardingLocation,
-        strings.onboardingLocationBody,
-        LivingBlobState.exploration,
-        AppColors.secondary100,
-      ),
-    };
-    final background = theme.brightness == Brightness.light
-        ? tint
-        : Color.alphaBlend(tint.withValues(alpha: 0.12), colors.surface);
     final canGoBack = step != OnboardingStep.welcome;
-    void goBack() =>
-        preferences.setOnboardingStep(OnboardingStep.values[step.index - 1]);
 
     return PopScope(
       canPop: !canGoBack,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && canGoBack) goBack();
+        if (!didPop && canGoBack) _goToPage(step.index - 1);
       },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: background,
-          image: const DecorationImage(
-            image: AssetImage('assets/onboarding/grain.png'),
-            repeat: ImageRepeat.repeat,
-            filterQuality: FilterQuality.none,
-          ),
-        ),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.page,
+      child: Scaffold(
+        backgroundColor: theme.colorScheme.surface,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: () => preferences.setOnboardingStep(
+                          OnboardingStep.complete,
+                        ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        child: Text(context.strings.onboardingSkip),
+                      ),
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: 48,
-                        child: Row(
-                          children: [
-                            if (canGoBack) BackButton(onPressed: goBack),
-                            Expanded(
-                              child: Semantics(
-                                label: strings.onboardingProgress(
-                                  step.index + 1,
-                                ),
-                                liveRegion: true,
-                                child: Row(
-                                  spacing: AppSpacing.sm,
-                                  children: [
-                                    for (var index = 0; index < 3; index++)
-                                      Expanded(
-                                        child: AnimatedContainer(
-                                          duration:
-                                              MediaQuery.disableAnimationsOf(
-                                                context,
-                                              )
-                                              ? Duration.zero
-                                              : AppMotion.base,
-                                          height: 3,
-                                          decoration: BoxDecoration(
-                                            color: index == step.index
-                                                ? colors.primary
-                                                : colors.onSurfaceVariant
-                                                      .withValues(alpha: 0.28),
-                                            borderRadius: BorderRadius.circular(
-                                              AppRadius.pill,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                  Expanded(
+                    child: PageView.builder(
+                      controller: _pages,
+                      itemCount: OnboardingStep.complete.index,
+                      allowImplicitScrolling: true,
+                      onPageChanged: (page) {
+                        final current = preferences.onboardingStep;
+                        if (current != OnboardingStep.complete &&
+                            page != current.index) {
+                          preferences.setOnboardingStep(
+                            OnboardingStep.values[page],
+                          );
+                        }
+                      },
+                      itemBuilder: (context, page) => _buildStep(
+                        context,
+                        preferences,
+                        OnboardingStep.values[page],
                       ),
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) =>
-                              SingleChildScrollView(
-                                key: ValueKey(step),
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minHeight: constraints.maxHeight,
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: AppSpacing.lg,
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Semantics(
-                                          header: true,
-                                          child: Text(
-                                            title,
-                                            style:
-                                                theme.textTheme.headlineLarge,
-                                          ),
-                                        ),
-                                        const SizedBox(height: AppSpacing.md),
-                                        Center(
-                                          child: LivingBlob(
-                                            state: blob,
-                                            size: step == OnboardingStep.welcome
-                                                ? 190
-                                                : 120,
-                                          ),
-                                        ),
-                                        const SizedBox(height: AppSpacing.md),
-                                        Text(
-                                          description,
-                                          style: theme.textTheme.bodyMedium,
-                                        ),
-                                        if (step ==
-                                            OnboardingStep.appearance) ...[
-                                          const SizedBox(height: AppSpacing.lg),
-                                          _buildAppearance(
-                                            context,
-                                            preferences,
-                                          ),
-                                        ],
-                                        if (step ==
-                                            OnboardingStep.location) ...[
-                                          const SizedBox(height: AppSpacing.lg),
-                                          _buildLocation(context, preferences),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          top: AppSpacing.sm,
-                          bottom: AppSpacing.lg,
-                        ),
-                        child: FilledButton(
-                          onPressed: () => preferences.setOnboardingStep(
-                            OnboardingStep.values[step.index + 1],
-                          ),
-                          child: Text(
-                            step == OnboardingStep.location
-                                ? strings.onboardingContinueToSignIn
-                                : strings.onboardingNext,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  _buildFooter(context, preferences),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildStep(
+    BuildContext context,
+    AppPreferences preferences,
+    OnboardingStep step,
+  ) {
+    final strings = context.strings;
+    final theme = Theme.of(context);
+    final (title, description, options) = switch (step) {
+      OnboardingStep.welcome => (
+        strings.onboardingWelcome,
+        strings.onboardingWelcomeBody,
+        null,
+      ),
+      OnboardingStep.appearance => (
+        strings.onboardingAppearance,
+        strings.onboardingAppearanceBody,
+        _buildAppearance(context, preferences),
+      ),
+      _ => (
+        strings.onboardingLocation,
+        strings.onboardingLocationBody,
+        _buildLocation(context, preferences),
+      ),
+    };
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        key: PageStorageKey(step),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.page),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: OnboardingArt(step: step)),
+                const SizedBox(height: AppSpacing.lg),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  description,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                if (options != null) ...[
+                  const SizedBox(height: AppSpacing.xl),
+                  options,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFooter(BuildContext context, AppPreferences preferences) {
+    final strings = context.strings;
+    final colors = Theme.of(context).colorScheme;
+    final step = preferences.onboardingStep;
+    final last = step == OnboardingStep.location;
+    void finish() => preferences.setOnboardingStep(OnboardingStep.complete);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: step == OnboardingStep.welcome
+                    ? null
+                    : () => _goToPage(step.index - 1),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onSurfaceVariant,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                  ),
+                ),
+                child: Text(strings.onboardingPrevious),
+              ),
+            ),
+          ),
+          Semantics(
+            liveRegion: true,
+            label: strings.onboardingProgress(step.index + 1),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (
+                  var index = 0;
+                  index < OnboardingStep.complete.index;
+                  index++
+                )
+                  Semantics(
+                    selected: index == step.index,
+                    child: IconButton(
+                      tooltip: strings.onboardingProgress(index + 1),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 44,
+                        height: 48,
+                      ),
+                      padding: EdgeInsets.zero,
+                      onPressed: () => _goToPage(index),
+                      icon: AnimatedContainer(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : AppMotion.base,
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: index == step.index
+                              ? colors.primary
+                              : colors.onSurfaceVariant.withValues(alpha: 0.3),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: last ? finish : () => _goToPage(step.index + 1),
+                child: Text(
+                  last
+                      ? strings.onboardingContinueToSignIn
+                      : strings.onboardingNext,
+                  textAlign: TextAlign.end,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -243,7 +302,10 @@ class OnboardingPage extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         Material(
           color: colors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.input),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.input),
+            side: BorderSide(color: colors.outlineVariant),
+          ),
           clipBehavior: Clip.antiAlias,
           child: SwitchListTile(
             secondary: const Icon(Icons.dark_mode_outlined),
@@ -302,7 +364,14 @@ class OnboardingPage extends StatelessWidget {
             color: scope == location.scope
                 ? colors.primaryContainer
                 : colors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.input),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.input),
+              side: BorderSide(
+                color: scope == location.scope
+                    ? colors.primary
+                    : colors.outlineVariant,
+              ),
+            ),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
               leading: Icon(icon),

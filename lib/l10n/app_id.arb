@@ -7,7 +7,9 @@
   "onboardingLocation": "Pilih area jelajahmu",
   "onboardingLocationBody": "Pilih area yang ingin kamu jelajahi. Pilihan ini disimpan di perangkatmu.",
   "onboardingNext": "Selanjutnya",
-  "onboardingContinueToSignIn": "Lanjut ke masuk",
+  "onboardingPrevious": "Sebelumnya",
+  "onboardingSkip": "Lewati",
+  "onboardingContinueToSignIn": "Mulai Berbagi",
   "onboardingProgress": "Langkah {step} dari 3",
   "@onboardingProgress": {
     "placeholders": {

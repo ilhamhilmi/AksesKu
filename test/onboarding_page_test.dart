@@ -51,7 +51,7 @@ void main() {
     await openApp();
     expect(find.text('Selamat datang di AksesKu'), findsOneWidget);
     expect(find.byType(LoginPage), findsNothing);
-    await tester.tap(find.widgetWithText(FilledButton, 'Selanjutnya'));
+    await tester.tap(find.widgetWithText(TextButton, 'Selanjutnya'));
     await tester.pumpAndSettle();
     expect(find.text('Atur tampilanmu'), findsOneWidget);
 
@@ -60,9 +60,26 @@ void main() {
     expect(find.text('Make it yours'), findsOneWidget);
     await tester.tap(find.text('Dark Mode'));
     await tester.pumpAndSettle();
-    final next = find.widgetWithText(FilledButton, 'Next');
+    final next = find.widgetWithText(TextButton, 'Next');
     expect(Theme.of(tester.element(next)).brightness, Brightness.dark);
-    expect(tester.getSize(next).width, greaterThan(340));
+    final skip = find.widgetWithText(TextButton, 'Skip');
+    final previous = find.widgetWithText(TextButton, 'Previous');
+    final middleDot = find.byTooltip('Step 2 of 3');
+    expect(tester.getCenter(middleDot).dx, closeTo(195, 0.01));
+    expect(tester.getCenter(skip).dy, lessThan(tester.getCenter(middleDot).dy));
+    expect(
+      tester.getCenter(skip).dx,
+      greaterThan(tester.getCenter(middleDot).dx),
+    );
+    expect(tester.getCenter(previous).dy, tester.getCenter(next).dy);
+    expect(
+      tester.getCenter(previous).dx,
+      lessThan(tester.getCenter(middleDot).dx),
+    );
+    expect(
+      tester.getCenter(next).dx,
+      greaterThan(tester.getCenter(middleDot).dx),
+    );
     expect(
       tester.getTopLeft(next).dy,
       greaterThan(tester.getBottomRight(find.byType(SwitchListTile)).dy),
@@ -93,7 +110,7 @@ void main() {
       isTrue,
     );
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Continue to sign in'));
+    await tester.tap(find.widgetWithText(TextButton, 'Start now'));
     await tester.pumpAndSettle();
     expect(find.byType(LoginPage), findsOneWidget);
 
@@ -108,8 +125,8 @@ void main() {
     expect(completed.browseLocation.radiusKm, 100);
     expect(completed.dark, isTrue);
 
-    for (final label in ['Next', 'Next', 'Continue to sign in']) {
-      await tester.tap(find.widgetWithText(FilledButton, label));
+    for (final label in ['Next', 'Next', 'Start now']) {
+      await tester.tap(find.widgetWithText(TextButton, label));
       await tester.pumpAndSettle();
     }
     expect(find.byType(LoginPage), findsOneWidget);
@@ -129,6 +146,49 @@ void main() {
     client.auth.changes.add(AuthState(AuthChangeEvent.signedIn, session));
     await tester.pumpAndSettle();
     expect(find.byType(DockShell), findsOneWidget);
+  });
+
+  testWidgets('onboarding bisa digeser dua arah dan dilewati', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final client = _TestClient();
+    addTearDown(client.auth.changes.close);
+    final preferences = AppPreferences();
+    addTearDown(preferences.dispose);
+    await tester.pumpWidget(
+      RangkulApp(client: client, preferences: preferences),
+    );
+    await tester.pumpAndSettle();
+
+    final pager = find.byType(PageView);
+    final controller = tester.widget<PageView>(pager).controller!;
+    final previous = find.widgetWithText(TextButton, 'Sebelumnya');
+    expect(tester.widget<TextButton>(previous).onPressed, isNull);
+    await tester.tap(find.widgetWithText(TextButton, 'Selanjutnya'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(controller.page, allOf(greaterThan(0), lessThan(1)));
+    await tester.pumpAndSettle();
+    expect(preferences.onboardingStep, OnboardingStep.appearance);
+
+    await tester.tap(previous);
+    await tester.pumpAndSettle();
+    expect(preferences.onboardingStep, OnboardingStep.welcome);
+    await tester.drag(pager, const Offset(-280, 0));
+    await tester.pumpAndSettle();
+    expect(preferences.onboardingStep, OnboardingStep.appearance);
+
+    await tester.drag(pager, const Offset(280, 0));
+    await tester.pumpAndSettle();
+    expect(preferences.onboardingStep, OnboardingStep.welcome);
+    await tester.drag(pager, const Offset(-280, 0));
+    await tester.pumpAndSettle();
+    expect(preferences.onboardingStep, OnboardingStep.appearance);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Lewati'));
+    await tester.pumpAndSettle();
+    expect(preferences.onboardingStep, OnboardingStep.complete);
+    expect(find.byType(LoginPage), findsOneWidget);
   });
 
   testWidgets('pemilih wilayah menyimpan pilihan di tiap tingkat', (
