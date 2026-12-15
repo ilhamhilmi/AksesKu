@@ -7,6 +7,7 @@ import 'core/config/env.dart';
 import 'core/data/place_repository.dart';
 import 'design_system/app_theme.dart';
 import 'features/auth/auth_gate.dart';
+import 'features/onboarding/onboarding_page.dart';
 import 'l10n/app_localizations.dart';
 import 'l10n/l10n.dart';
 
@@ -25,6 +26,10 @@ Future<void> main() async {
   }
 
   final preferences = AppPreferences(await SharedPreferences.getInstance());
+  if (client?.auth.currentSession != null &&
+      preferences.onboardingStep != OnboardingStep.complete) {
+    await preferences.setOnboardingStep(OnboardingStep.complete);
+  }
   runApp(
     RangkulApp(
       placeRepository: placeRepository,
@@ -76,10 +81,12 @@ class _RangkulAppState extends State<RangkulApp> {
             locale: Locale(preferences.language),
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: appLocalizationDelegates,
-            home: AuthGate(
-              placeRepository: widget.placeRepository,
-              client: widget.client,
-            ),
+            home: preferences.onboardingStep == OnboardingStep.complete
+                ? AuthGate(
+                    placeRepository: widget.placeRepository,
+                    client: widget.client,
+                  )
+                : const OnboardingPage(),
           );
         },
       ),

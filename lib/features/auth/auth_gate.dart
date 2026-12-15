@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/config/app_preferences.dart';
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_tokens.dart';
 import '../shell/dock_shell.dart';
@@ -18,12 +19,19 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final client = this.client;
     if (client == null) return const _MissingConfigPage();
+    final preferences = AppPreferences.of(context);
 
     return StreamBuilder<AuthState>(
       stream: client.auth.onAuthStateChange,
       builder: (context, snapshot) {
         final session = snapshot.data?.session ?? client.auth.currentSession;
-        if (session == null) return const LoginPage();
+        if (session == null) {
+          return LoginPage(
+            onBackPressed: preferences == null
+                ? null
+                : () => preferences.setOnboardingStep(OnboardingStep.welcome),
+          );
+        }
         return DockShell(placeRepository: placeRepository);
       },
     );

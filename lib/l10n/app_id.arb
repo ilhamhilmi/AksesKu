@@ -1,5 +1,26 @@
 {
   "@@locale": "id",
+  "onboardingWelcome": "Selamat datang di AksesKu",
+  "onboardingWelcomeBody": "Temukan dan bagikan info aksesibilitas tempat, langsung dari pengalaman orang yang datang ke sana.",
+  "onboardingAppearance": "Atur tampilanmu",
+  "onboardingAppearanceBody": "Pilih bahasa dan tema yang paling nyaman buatmu.",
+  "onboardingLocation": "Pilih area jelajahmu",
+  "onboardingLocationBody": "Pilih area yang ingin kamu jelajahi. Pilihan ini disimpan di perangkatmu.",
+  "onboardingNext": "Selanjutnya",
+  "onboardingContinueToSignIn": "Lanjut ke masuk",
+  "onboardingProgress": "Langkah {step} dari 3",
+  "@onboardingProgress": {
+    "placeholders": {
+      "step": { "type": "int" }
+    }
+  },
+  "onboardingNearby": "Sekitar saya",
+  "onboardingNearbyHint": "Akses lokasi bisa diaktifkan setelah masuk.",
+  "onboardingChooseArea": "Pilih wilayah",
+  "onboardingEverywhere": "Semua lokasi",
+  "onboardingAreaHint": "Mulai dari wilayah besar, lalu pilih provinsi atau kota/kabupaten kalau mau lebih spesifik.",
+  "onboardingUseArea": "Pakai wilayah ini",
+  "onboardingAreasUnavailable": "Daftar wilayah belum bisa dibuka.",
   "activity": "Aktivitas",
   "liked": "Disukai",
   "comments": "Komentar",

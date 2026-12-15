@@ -140,7 +140,10 @@ void main() {
   });
 
   testWidgets('tanpa konfigurasi Supabase tampil pesan', (tester) async {
-    await tester.pumpWidget(const RangkulApp());
+    final preferences = AppPreferences();
+    addTearDown(preferences.dispose);
+    await preferences.setOnboardingStep(OnboardingStep.complete);
+    await tester.pumpWidget(RangkulApp(preferences: preferences));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Supabase belum dikonfigurasi'), findsOneWidget);
@@ -149,6 +152,7 @@ void main() {
   testWidgets('tema langsung berpindah di frame pertama', (tester) async {
     final preferences = AppPreferences();
     addTearDown(preferences.dispose);
+    await preferences.setOnboardingStep(OnboardingStep.complete);
     await tester.pumpWidget(RangkulApp(preferences: preferences));
     await tester.pumpAndSettle();
     final content = find.textContaining('Supabase belum dikonfigurasi');

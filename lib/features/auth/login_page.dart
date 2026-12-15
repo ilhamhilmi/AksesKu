@@ -12,7 +12,9 @@ import '../../l10n/l10n.dart';
 
 /// Halaman Masuk. Submit memakai Supabase Auth.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.onBackPressed});
+
+  final VoidCallback? onBackPressed;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -95,6 +97,7 @@ class _LoginPageState extends State<LoginPage> {
     return AuthScaffold(
       footerLabel: context.strings.createAccount,
       onFooterPressed: _openRegister,
+      onBackPressed: widget.onBackPressed,
       form: Form(
         key: _formKey,
         child: AutofillGroup(

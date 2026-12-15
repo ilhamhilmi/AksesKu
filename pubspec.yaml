@@ -81,6 +81,7 @@ flutter:
   assets:
     - assets/icons/
     - assets/living_blob/
+    - assets/onboarding/
 
   fonts:
     - family: Montserrat

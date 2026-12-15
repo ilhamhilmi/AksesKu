@@ -18,12 +18,14 @@ class AuthScaffold extends StatelessWidget {
     required this.form,
     required this.footerLabel,
     required this.onFooterPressed,
+    this.onBackPressed,
     this.registration = false,
   });
 
   final Widget form;
   final String footerLabel;
   final VoidCallback onFooterPressed;
+  final VoidCallback? onBackPressed;
   final bool registration;
 
   @override
@@ -44,9 +46,12 @@ class AuthScaffold extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      if (Navigator.of(context).canPop())
+                      if (onBackPressed != null ||
+                          Navigator.of(context).canPop())
                         IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
+                          onPressed:
+                              onBackPressed ??
+                              () => Navigator.of(context).pop(),
                           tooltip: context.strings.back,
                           icon: const Icon(Icons.arrow_back_rounded),
                         )
