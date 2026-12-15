@@ -13,7 +13,9 @@
   "onboardingProgress": "Langkah {step} dari 3",
   "@onboardingProgress": {
     "placeholders": {
-      "step": { "type": "int" }
+      "step": {
+        "type": "int"
+      }
     }
   },
   "onboardingNearby": "Sekitar saya",
@@ -541,5 +543,6 @@
   "fullNameTooShort": "Nama lengkap minimal 2 karakter.",
   "usernameRequired": "Masukkan username.",
   "invalidUsername": "Gunakan 3–30 huruf kecil, angka, atau _. Titik hanya boleh di antara karakter tersebut.",
-  "leaveDraft": "Buang"
+  "leaveDraft": "Buang",
+  "browseLocation": "Area jelajah"
 }

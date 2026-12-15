@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:hci_flutter/core/config/app_preferences.dart';
+import 'package:hci_flutter/core/config/browse_location.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/menu/badge_guide_page.dart';
 import 'package:hci_flutter/features/menu/menu_page.dart';
@@ -55,6 +56,7 @@ void main() {
       'Panduan Badge',
       'Aktivitas',
       'Izin Aplikasi',
+      'Area jelajah',
       'Bahasa',
       'Mode Gelap',
       'Tentang',
@@ -157,6 +159,28 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
     expect(AppPreferences(store).language, 'en');
     expect(AppPreferences(store).voiceLanguage, 'id');
+  });
+
+  testWidgets('preferensi area jelajah bisa diubah dari pengaturan', (
+    tester,
+  ) async {
+    final store = await SharedPreferences.getInstance();
+    await store.setString('app_language', 'id');
+    final preferences = AppPreferences(store);
+    await pumpMenu(tester, FakePlaceRepository(), preferences: preferences);
+
+    await tester.tap(find.text('Area jelajah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sekitar saya'));
+    await tester.pumpAndSettle();
+    expect(preferences.browseLocation.scope, BrowseLocationScope.nearby);
+    expect(AppPreferences(store).browseLocation.radiusKm, 25);
+    final chip = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, '25 km'),
+    );
+    final scheme = Theme.of(tester.element(find.byType(MenuPage))).colorScheme;
+    expect(chip.selectedColor, scheme.primary);
+    expect(chip.checkmarkColor, scheme.onPrimary);
   });
 
   testWidgets('bahasa membuka sheet pilihan', (tester) async {

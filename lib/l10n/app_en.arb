@@ -351,5 +351,6 @@
   "fullNameTooShort": "Use at least 2 characters for your full name.",
   "usernameRequired": "Enter a username.",
   "invalidUsername": "Use 3–30 lowercase letters, numbers, or underscores. Periods can only go between those characters.",
-  "leaveDraft": "Discard"
+  "leaveDraft": "Discard",
+  "browseLocation": "Browse area"
 }

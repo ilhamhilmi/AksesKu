@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/config/app_preferences.dart';
+import '../../core/config/browse_location.dart';
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/level_badge.dart';
 import '../activity/activity_page.dart';
 import '../notifications/notifications_page.dart';
+import '../onboarding/browse_location_options.dart';
 import 'badge_guide_page.dart';
 
 /// Menu hamburger dari halaman profil.
@@ -126,6 +128,19 @@ class MenuPage extends StatelessWidget {
           ),
           _item(
             context,
+            icon: Icons.location_on_outlined,
+            label: context.strings.browseLocation,
+            subtitle: preferences == null
+                ? null
+                : _browseLocationLabel(context, preferences.browseLocation),
+            onTap: () {
+              if (preferences != null) {
+                _browseLocationSheet(context, preferences);
+              }
+            },
+          ),
+          _item(
+            context,
             icon: Icons.language_rounded,
             label: context.strings.language,
             onTap: () {
@@ -162,12 +177,14 @@ class MenuPage extends StatelessWidget {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
+    String? subtitle,
     Color? color,
   }) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, color: color),
       title: Text(label, style: color == null ? null : TextStyle(color: color)),
+      subtitle: subtitle == null ? null : Text(subtitle),
       trailing: color == null
           ? Icon(
               Icons.chevron_right_rounded,
@@ -175,6 +192,48 @@ class MenuPage extends StatelessWidget {
             )
           : null,
       onTap: onTap,
+    );
+  }
+
+  String _browseLocationLabel(BuildContext context, BrowseLocation location) {
+    final strings = context.strings;
+    return switch (location.scope) {
+      BrowseLocationScope.nearby =>
+        '${strings.onboardingNearby} · ${location.radiusKm} km',
+      BrowseLocationScope.area => location.areaName!,
+      BrowseLocationScope.everywhere => strings.onboardingEverywhere,
+    };
+  }
+
+  Future<void> _browseLocationSheet(
+    BuildContext context,
+    AppPreferences preferences,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            0,
+            AppSpacing.page,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.strings.browseLocation,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              BrowseLocationOptions(preferences: preferences),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
