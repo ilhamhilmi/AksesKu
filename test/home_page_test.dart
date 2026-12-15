@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:hci_flutter/core/data/place_repository.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/help/help_center_page.dart';
 import 'package:hci_flutter/features/home/home_page.dart';
 import 'package:hci_flutter/features/notifications/notifications_page.dart';
 import 'package:hci_flutter/models/facility.dart';
@@ -123,6 +124,34 @@ void main() {
     expect(tester.getCenter(find.byTooltip('Notifikasi')).dx, greaterThan(300));
     expect(find.byType(PostCard), findsWidgets);
     expect(find.text('Taman Suropati'), findsOneWidget);
+  });
+
+  testWidgets('pintasan bantuan sejajar dengan lonceng dan membuka FAQ', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+
+    final help = find.byTooltip('Pusat Bantuan');
+    final helpCenter = tester.getCenter(help);
+    final bellCenter = tester.getCenter(find.byTooltip('Notifikasi'));
+    final brandCenter = tester.getCenter(
+      find.byKey(const ValueKey('brand-wordmark')),
+    );
+    expect(helpCenter.dx, lessThan(brandCenter.dx));
+    expect(helpCenter.dy, bellCenter.dy);
+    expect(
+      brandCenter.dx - helpCenter.dx,
+      closeTo(bellCenter.dx - brandCenter.dx, 0.1),
+    );
+    expect(tester.getSize(help), const Size(48, 48));
+
+    await tester.tap(help);
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpCenterPage), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(help, findsOneWidget);
   });
 
   testWidgets('like bertambah satu saat ditekan', (tester) async {

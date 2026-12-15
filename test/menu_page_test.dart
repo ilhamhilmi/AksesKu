@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hci_flutter/core/config/app_preferences.dart';
 import 'package:hci_flutter/core/config/browse_location.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
+import 'package:hci_flutter/features/help/help_center_page.dart';
 import 'package:hci_flutter/features/menu/badge_guide_page.dart';
 import 'package:hci_flutter/features/menu/menu_page.dart';
 import 'package:hci_flutter/l10n/app_localizations.dart';
@@ -59,6 +60,7 @@ void main() {
       'Area jelajah',
       'Bahasa',
       'Mode Gelap',
+      'Pusat Bantuan',
       'Tentang',
       'Keluar',
     ]) {
@@ -67,6 +69,22 @@ void main() {
         findsOneWidget,
       );
     }
+  });
+
+  testWidgets('Pengaturan membuka Pusat Bantuan dan bisa kembali', (
+    tester,
+  ) async {
+    await pumpMenu(tester, FakePlaceRepository());
+
+    final help = find.text('Pusat Bantuan');
+    await tester.ensureVisible(help);
+    await tester.tap(help);
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpCenterPage), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Pengaturan'), findsOneWidget);
   });
 
   testWidgets('Panduan Badge menampilkan tiga contoh di samping username', (

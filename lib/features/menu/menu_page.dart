@@ -8,6 +8,7 @@ import '../../design_system/app_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/level_badge.dart';
 import '../activity/activity_page.dart';
+import '../help/help_center_page.dart';
 import '../notifications/notifications_page.dart';
 import '../onboarding/browse_location_options.dart';
 import 'badge_guide_page.dart';
@@ -153,6 +154,14 @@ class MenuPage extends StatelessWidget {
             title: Text(context.strings.darkMode),
             value: preferences?.dark ?? false,
             onChanged: preferences?.setDark,
+          ),
+          _item(
+            context,
+            icon: Icons.help_outline_rounded,
+            label: context.strings.helpCenter,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const HelpCenterPage()),
+            ),
           ),
           _item(
             context,

@@ -11,6 +11,7 @@ import '../../widgets/post_menu.dart';
 import '../../widgets/skeleton.dart';
 import 'water_drop_refresh.dart';
 import '../detail/place_detail_page.dart';
+import '../help/help_center_page.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
 import '../notifications/notifications_page.dart';
@@ -410,6 +411,9 @@ class _HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final headerButtonStyle = IconButton.styleFrom(
+      minimumSize: const Size.square(48),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
       decoration: BoxDecoration(
@@ -425,8 +429,22 @@ class _HomeHeader extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
+            Positioned(
+              left: 0,
+              child: IconButton(
+                style: headerButtonStyle,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const HelpCenterPage(),
+                  ),
+                ),
+                tooltip: context.strings.helpCenter,
+                color: Theme.of(context).colorScheme.onSurface,
+                icon: const Icon(Icons.help_outline_rounded),
+              ),
+            ),
             Text.rich(
-               TextSpan(
+              TextSpan(
                 children: [
                   TextSpan(
                     text: 'Akses',
@@ -434,8 +452,8 @@ class _HomeHeader extends StatelessWidget {
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
-                   const TextSpan(
-                     text: 'Ku',
+                  const TextSpan(
+                    text: 'Ku',
                     style: TextStyle(color: AppColors.brandAccent),
                   ),
                 ],
@@ -451,6 +469,7 @@ class _HomeHeader extends StatelessWidget {
             Positioned(
               right: 0,
               child: IconButton(
+                style: headerButtonStyle,
                 onPressed: onNotifications,
                 tooltip: context.strings.notifications,
                 color: Theme.of(context).colorScheme.onSurface,
