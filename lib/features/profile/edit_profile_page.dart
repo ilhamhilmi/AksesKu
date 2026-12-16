@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/data/place_repository.dart';
 import '../../design_system/app_tokens.dart';
 import '../../widgets/photo_source_sheet.dart';
+import '../../widgets/button_loading_blob.dart';
 import '../../widgets/skeleton.dart';
 import '../auth/auth_validators.dart';
 import '../../l10n/l10n.dart';
@@ -155,11 +156,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
               FilledButton(
                 onPressed: _busy ? null : _save,
                 child: _saving
-                    ? SkeletonBlock(
-                        width: 65,
-                        height: 16,
-                        label: context.strings.savingProfile,
-                      )
+                    ? ButtonLoadingBlob(label: context.strings.savingProfile)
                     : Text(context.strings.save),
               ),
             ],

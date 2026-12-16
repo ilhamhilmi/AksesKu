@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/auth/profile_bootstrap.dart';
 import '../../core/config/env.dart';
 import '../../design_system/app_tokens.dart';
-import '../../widgets/skeleton.dart';
+import '../../widgets/button_loading_blob.dart';
 import 'auth_scaffold.dart';
 import 'auth_validators.dart';
 import 'register_page.dart';
@@ -146,11 +146,7 @@ class _LoginPageState extends State<LoginPage> {
               FilledButton(
                 onPressed: _loading ? null : _submit,
                 child: _loading
-                    ? SkeletonBlock(
-                        width: 60,
-                        height: 16,
-                        label: context.strings.loggingIn,
-                      )
+                    ? ButtonLoadingBlob(label: context.strings.loggingIn)
                     : Text(context.strings.signIn),
               ),
             ],

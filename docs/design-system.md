@@ -7,8 +7,8 @@ Token diambil dari design system web [Rangkul](https://rangkuldisabilitas.vercel
 
 | Token | Family | Dipakai untuk |
 |---|---|---|
-| `AppFonts.sans` | Montserrat | body, heading, tombol (default app) |
-| `AppFonts.display` | Montserrat | wordmark / brand |
+| `AppFonts.sans` | Plus Jakarta Sans | body, heading, tombol (default app) |
+| Wordmark | Fredoka | logo teks AksesKu di Beranda |
 | `AppFonts.mono` | JetBrains Mono | angka, koordinat, kode |
 
 File: `assets/fonts/*.ttf` (weight 400–700), didaftarkan di `pubspec.yaml`.
@@ -90,10 +90,8 @@ Jadi jangan hardcode warna/ukuran kalau ada token-nya.
 
 ## Catatan
 
-- Dock tetap bergaya kaca gelap, tapi warnanya sekarang dari token:
-  `surfaceInverse` (teal gelap) untuk permukaan, `inkInverse` untuk pill dan
-  ikon, `primary900` untuk ikon aktif, dan `primary800` untuk tombol plus.
-  Dock sengaja tidak ikut terang supaya tetap terbaca di atas canvas krem.
+- Dock berbentuk kapsul dengan garis tipis. Pada tema terang, ikon aktif
+  putih di atas biru. Tombol tambah aktif memakai warna kebalikan.
 - Warna kartu kategori diambil dari `PlaceCategory.strongColor` dengan gradient
   tipis (lebih terang → base → lebih gelap); label memakai `inkInverse` dan
   ikon menjadi watermark gelap semi-transparan di kanan bawah kartu.
@@ -204,7 +202,7 @@ disusun agar layar terasa satu produk, bukan kumpulan widget default.
 
 ### State
 
-- **Loading:** skeleton dengan bentuk mirip konten, bukan spinner penuh layar.
+- **Loading:** skeleton mengikuti isi halaman. Tombol memakai animasi blob.
 - **Empty:** ikon/ilustrasi ringan + judul + penjelasan + satu CTA.
 - **Error:** pesan spesifik + tombol "Coba lagi"; jangan menampilkan kode error.
 - **Offline:** banner tipis di atas konten + data cache bila ada.

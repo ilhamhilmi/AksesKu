@@ -55,6 +55,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder dockItem(int index) => find.byKey(ValueKey('dock-item-$index'));
+
+  ShapeDecoration dockItemDecoration(WidgetTester tester, int index) =>
+      tester
+              .widget<Ink>(
+                find.descendant(
+                  of: dockItem(index),
+                  matching: find.byType(Ink),
+                ),
+              )
+              .decoration!
+          as ShapeDecoration;
+
+  Material dockSurface(WidgetTester tester) {
+    final shell = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    return tester.widget<Material>(
+      find.descendant(
+        of: find.byWidget(shell.bottomNavigationBar!),
+        matching: find.byType(Material),
+      ),
+    );
+  }
+
   testWidgets('Dock switches the active tab', (WidgetTester tester) async {
     await pumpShell(tester);
 
@@ -81,36 +104,64 @@ void main() {
     expect(shell().index, 0);
   });
 
-  testWidgets('dock gelap tidak punya bayangan dan latar pilihannya gelap', (
+  testWidgets('dock terang sejajar dan membalik warna saat + aktif', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 720));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpShell(tester);
+    final colors = AppTheme.light.colorScheme;
+    final surface = dockSurface(tester);
+    expect(tester.getRect(find.byWidget(surface)).bottom, 720);
+    final outline = surface.shape! as StadiumBorder;
+    expect(surface.color, Colors.white);
+    expect(outline.side.color, colors.outlineVariant);
+    expect(outline.side.width, 1);
+
+    Icon icon(int index) => tester.widget<Icon>(
+      find.descendant(of: dockItem(index), matching: find.byType(Icon)),
+    );
+
+    final center = tester.getCenter(dockItem(2));
+    for (var index = 0; index < 5; index++) {
+      expect(tester.getCenter(dockItem(index)).dy, center.dy);
+      expect(tester.getSize(dockItem(index)).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(dockItem(index)).height, 48);
+    }
+    expect(dockItemDecoration(tester, 0).shape, isA<StadiumBorder>());
+    expect(dockItemDecoration(tester, 0).color, colors.primary);
+    expect(icon(0).color, Colors.white);
+    final plusOutline = dockItemDecoration(tester, 2).shape as StadiumBorder;
+    expect(plusOutline.side, BorderSide.none);
+
+    await tester.tap(dockItem(2));
+    await tester.pumpAndSettle();
+    final plus = dockItemDecoration(tester, 2);
+    expect(plus.color, Colors.white);
+    expect(plus.shape, plusOutline);
+    expect(icon(2).color, colors.primary);
+    expect(tester.getCenter(dockItem(2)), center);
+    expect(tester.widget<Semantics>(dockItem(2)).properties.selected, isTrue);
+  });
+
+  testWidgets('dock gelap memakai kapsul dan warna pilihan tema', (
     tester,
   ) async {
     final theme = AppTheme.dark;
     await pumpShell(tester, theme: theme);
-    final shell = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    final dock = find.byWidget(shell.bottomNavigationBar!);
     final scheme = theme.colorScheme;
-    final decorated = find.descendant(
-      of: dock,
-      matching: find.byType(DecoratedBox),
-    );
-    final styles = tester
-        .widgetList<DecoratedBox>(decorated)
-        .map((box) => box.decoration)
-        .whereType<BoxDecoration>();
+    final surface = dockSurface(tester);
+    expect(surface.color, scheme.surface);
+    expect(surface.shape, isA<StadiumBorder>());
+    expect(surface.elevation, 0);
+    expect(dockItemDecoration(tester, 0).color, scheme.primaryContainer);
+    final plusOutline = dockItemDecoration(tester, 2).shape as StadiumBorder;
+    expect(plusOutline.side, BorderSide.none);
 
-    final shadows = styles.expand(
-      (style) => style.boxShadow ?? const <BoxShadow>[],
-    );
-    expect(shadows, isEmpty);
-    final backdrop = find.descendant(
-      of: dock,
-      matching: find.byType(BackdropFilter),
-    );
-    expect(tester.widget<BackdropFilter>(backdrop).enabled, isFalse);
-    expect(
-      styles.map((style) => style.color),
-      contains(scheme.primaryContainer),
-    );
+    await tester.tap(dockItem(2));
+    await tester.pumpAndSettle();
+    expect(dockItemDecoration(tester, 2).color, scheme.primaryContainer);
+    expect(dockItemDecoration(tester, 2).shape, plusOutline);
   });
 
   testWidgets('dock kembali saat keyboard ditutup', (tester) async {

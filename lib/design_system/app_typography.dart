@@ -6,8 +6,8 @@ import 'app_colors.dart';
 ///
 /// File-nya ada di `assets/fonts/`, satu file per weight.
 abstract final class AppFonts {
-  /// Body dan heading: Montserrat.
-  static const sans = 'Montserrat';
+  /// Font untuk body dan heading.
+  static const sans = 'Plus Jakarta Sans';
 
   /// Angka, koordinat, kode.
   static const mono = 'JetBrainsMono';

@@ -12,6 +12,7 @@ import '../../widgets/facility_badge.dart';
 import '../../widgets/level_badge.dart';
 import '../../widgets/poster_row.dart';
 import '../../widgets/report_sheet.dart';
+import '../../widgets/button_loading_blob.dart';
 import '../../widgets/skeleton.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
@@ -450,7 +451,10 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                 width: 48,
                 height: 48,
                 child: Tooltip(
-                  message: context.strings.sendComment,
+                  message: _sendingComment
+                      ? context.strings.sendingComment
+                      : context.strings.sendComment,
+                  excludeFromSemantics: _sendingComment,
                   child: FilledButton(
                     onPressed:
                         widget.repository == null ||
@@ -469,9 +473,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                       ),
                     ),
                     child: _sendingComment
-                        ? SkeletonBlock(
-                            width: 20,
-                            height: 12,
+                        ? ButtonLoadingBlob(
                             label: context.strings.sendingComment,
                           )
                         : const Icon(Icons.send_rounded, size: 20),

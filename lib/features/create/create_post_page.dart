@@ -15,7 +15,7 @@ import '../../models/facility.dart';
 import '../../models/place_category.dart';
 import '../../widgets/living_blob.dart';
 import '../../widgets/photo_source_sheet.dart';
-import '../../widgets/skeleton.dart';
+import '../../widgets/button_loading_blob.dart';
 import '../../l10n/l10n.dart';
 
 /// Form detail postingan setelah foto diambil atau dipilih dari galeri.
@@ -507,11 +507,7 @@ class _CreatePostPageState extends State<CreatePostPage>
                       ? null
                       : _submit,
                   child: _submitting
-                      ? SkeletonBlock(
-                          width: 70,
-                          height: 16,
-                          label: strings.publishingPost,
-                        )
+                      ? ButtonLoadingBlob(label: strings.publishingPost)
                       : Text(strings.publishPost),
                 )
               else

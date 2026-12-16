@@ -155,6 +155,10 @@ class _ProfilePageState extends State<ProfilePage> {
     final username = _profile?.username ?? (own ? user.username : '');
     final avatarUrl = _profile?.avatarUrl ?? (own ? user.avatarUrl : null);
     final posts = _profile?.posts ?? const <UserPostThumb>[];
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final panelColor = isDark ? colors.primaryContainer : colors.primary;
+    final panelText = isDark ? colors.onPrimaryContainer : colors.onPrimary;
 
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -168,107 +172,161 @@ class _ProfilePageState extends State<ProfilePage> {
             AppSpacing.hero + AppSpacing.section + bottomInset,
           ),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Row(
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: panelColor,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      Flexible(
-                        child: Text(
-                          username.isEmpty
-                              ? context.strings.profile
-                              : '@$username',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleLarge,
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                username.isEmpty
+                                    ? context.strings.profile
+                                    : '@$username',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  color: panelText,
+                                ),
+                              ),
+                            ),
+                            LevelBadge(totalLikes: _profile?.totalLikes ?? 0),
+                          ],
                         ),
                       ),
-                      LevelBadge(totalLikes: _profile?.totalLikes ?? 0),
+                      if (own)
+                        IconButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) => MenuPage(
+                                repository: widget.repository,
+                                totalLikes: _profile?.totalLikes,
+                              ),
+                            ),
+                          ),
+                          tooltip: context.strings.menu,
+                          color: panelText,
+                          icon: const Icon(Icons.menu_rounded),
+                        ),
                     ],
                   ),
-                ),
-                if (own)
-                  IconButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => MenuPage(
-                          repository: widget.repository,
-                          totalLikes: _profile?.totalLikes,
+                  const SizedBox(height: AppSpacing.md),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      const avatarSpace = 84 + AppSpacing.lg;
+                      final stacked =
+                          constraints.maxWidth <
+                          avatarSpace +
+                              MediaQuery.textScalerOf(context).scale(156);
+                      return Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: AppSpacing.lg,
+                        runSpacing: AppSpacing.md,
+                        children: [
+                          CircleAvatar(
+                            radius: 42,
+                            backgroundColor: panelText,
+                            child: CircleAvatar(
+                              radius: 38,
+                              backgroundColor:
+                                  theme.colorScheme.primaryContainer,
+                              backgroundImage:
+                                  avatarUrl == null || avatarUrl.isEmpty
+                                  ? null
+                                  : NetworkImage(avatarUrl),
+                              child: avatarUrl == null || avatarUrl.isEmpty
+                                  ? Text(
+                                      displayName.isEmpty
+                                          ? '?'
+                                          : displayName[0].toUpperCase(),
+                                      style: theme.textTheme.headlineSmall
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onPrimaryContainer,
+                                          ),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          SizedBox(
+                            width: stacked
+                                ? constraints.maxWidth
+                                : constraints.maxWidth - avatarSpace,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: _Stat(
+                                    count: _loading
+                                        ? null
+                                        : _profile?.postCount ?? 0,
+                                    label: context.strings.posts,
+                                    color: panelText,
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 2,
+                                  child: _Stat(
+                                    count: _loading
+                                        ? null
+                                        : _profile?.totalLikes ?? 0,
+                                    label: context.strings.likes,
+                                    color: panelText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    displayName,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: panelText,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (own)
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: colors.surface,
+                          foregroundColor: colors.onSurface,
+                          side: BorderSide.none,
+                          shape: const StadiumBorder(),
                         ),
+                        onPressed: _profile == null
+                            ? null
+                            : () => _edit(
+                                AuthUser(
+                                  id: user.id,
+                                  name: displayName,
+                                  username: username,
+                                  avatarUrl: avatarUrl,
+                                ),
+                              ),
+                        child: Text(context.strings.editProfile),
                       ),
                     ),
-                    tooltip: context.strings.menu,
-                    icon: const Icon(Icons.menu_rounded),
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 40,
-                  backgroundColor: theme.colorScheme.primaryContainer,
-                  backgroundImage: avatarUrl == null || avatarUrl.isEmpty
-                      ? null
-                      : NetworkImage(avatarUrl),
-                  child: avatarUrl == null || avatarUrl.isEmpty
-                      ? Text(
-                          displayName.isEmpty
-                              ? '?'
-                              : displayName[0].toUpperCase(),
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: AppSpacing.lg),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _Stat(
-                          count: _loading ? null : _profile?.postCount ?? 0,
-                          label: context.strings.posts,
-                        ),
-                      ),
-                      Expanded(
-                        child: _Stat(
-                          count: _loading ? null : _profile?.totalLikes ?? 0,
-                          label: context.strings.likes,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(displayName, style: theme.textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.lg),
-            if (own)
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: _profile == null
-                      ? null
-                      : () => _edit(
-                          AuthUser(
-                            id: user.id,
-                            name: displayName,
-                            username: username,
-                            avatarUrl: avatarUrl,
-                          ),
-                        ),
-                  child: Text(context.strings.editProfile),
-                ),
+                ],
               ),
-            const SizedBox(height: AppSpacing.xl),
-            Divider(
-              height: 1,
-              color: Theme.of(context).colorScheme.outlineVariant,
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.xl),
             Row(
               children: [
                 Icon(
@@ -296,8 +354,8 @@ class _ProfilePageState extends State<ProfilePage> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: 3,
-          crossAxisSpacing: 2,
-          mainAxisSpacing: 2,
+          crossAxisSpacing: 6,
+          mainAxisSpacing: 6,
           children: List.filled(6, const SkeletonBlock(radius: 0)),
         ),
       );
@@ -338,15 +396,18 @@ class _ProfilePageState extends State<ProfilePage> {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        crossAxisSpacing: 2,
-        mainAxisSpacing: 2,
+        crossAxisSpacing: 6,
+        mainAxisSpacing: 6,
       ),
       itemCount: posts.length,
       itemBuilder: (context, index) {
         final post = posts[index];
         return GestureDetector(
           onTap: _openPosts,
-          child: PostThumbnail(url: post.coverUrl),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppSpacing.md),
+            child: PostThumbnail(url: post.coverUrl),
+          ),
         );
       },
     );
@@ -354,10 +415,11 @@ class _ProfilePageState extends State<ProfilePage> {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.count, required this.label});
+  const _Stat({required this.count, required this.label, required this.color});
 
   final int? count;
   final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -372,13 +434,13 @@ class _Stat extends StatelessWidget {
             '$count',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
+              color: color,
             ),
           ),
         Text(
           label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(color: color),
         ),
       ],
     );

@@ -21,7 +21,6 @@ import '../../l10n/l10n.dart';
 import '../../models/place_category.dart';
 import '../../models/route.dart';
 import '../../widgets/living_blob.dart';
-import '../../widgets/skeleton.dart';
 import 'route_notice_dialog.dart';
 
 /// Warna garis rute, sama dengan web Rangkul.
@@ -1424,28 +1423,15 @@ class _NavigationPageState extends State<NavigationPage>
                       ),
                     ],
                   )
-                : Row(
-                    children: [
-                      if (_locating || _routeStatus == _RouteStatus.loading)
-                        const Padding(
-                          padding: EdgeInsets.only(right: AppSpacing.sm),
-                          child: SkeletonBlock(width: 16, height: 16),
-                        ),
-                      Expanded(
-                        child: Text(
-                          _locating
-                              ? context.strings.requestingLocation
-                              : _routeStatus == _RouteStatus.loading
-                              ? context.strings.calculatingRoute
-                              : context.strings.upcomingDirections,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
+                : Text(
+                    _locating
+                        ? context.strings.requestingLocation
+                        : _routeStatus == _RouteStatus.loading
+                        ? context.strings.calculatingRoute
+                        : context.strings.upcomingDirections,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
           ),
         ],

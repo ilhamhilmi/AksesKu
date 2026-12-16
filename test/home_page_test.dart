@@ -220,7 +220,7 @@ void main() {
 
     final theme = Theme.of(tester.element(find.byType(PostCard).first));
     expect(theme.colorScheme.primary, const Color(0xFF0B439F));
-    expect(theme.textTheme.bodyMedium?.fontFamily, 'Montserrat');
+    expect(theme.textTheme.bodyMedium?.fontFamily, 'Plus Jakarta Sans');
   });
 
   testWidgets('lonceng membuka halaman notifikasi', (tester) async {

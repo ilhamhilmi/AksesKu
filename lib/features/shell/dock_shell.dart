@@ -1,9 +1,7 @@
-import 'dart:ui'; // ImageFilter untuk blur kaca di dock.
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
-import '../../design_system/app_colors.dart';
+import '../../design_system/app_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../create/create_page.dart';
 import '../home/home_page.dart';
@@ -101,225 +99,34 @@ class _DockShellState extends State<DockShell> {
   };
 
   Widget _buildDock() {
+    final scheme = Theme.of(context).colorScheme;
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+        padding: const EdgeInsets.only(
+          left: AppSpacing.page,
+          right: AppSpacing.page,
+        ),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
-            child: SizedBox(
-              // 78 tinggi dock + 14 ruang biar tombol plus naik ke atas.
-              height: 92,
-              child: Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: _buildDockSurface(),
-                  ),
-                  Positioned(
-                    left: 9,
-                    right: 9,
-                    bottom: 9,
-                    height: 60,
-                    child: _buildDockItems(),
-                  ),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: Center(child: _buildPlusButton()),
-                  ),
-                ],
+            child: Material(
+              color: scheme.surface,
+              shape: StadiumBorder(
+                side: BorderSide(color: scheme.outlineVariant),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDockSurface() {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-    return Container(
-      height: 78,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: dark
-            ? null
-            : [
-                BoxShadow(
-                  color: scheme.shadow.withValues(alpha: 0.4),
-                  blurRadius: 40,
-                  offset: const Offset(0, 18),
-                ),
-              ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: BackdropFilter(
-          enabled: !dark,
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            decoration: BoxDecoration(
-              color: dark
-                  ? scheme.surface
-                  : AppColors.surfaceInverse.withValues(alpha: 0.86),
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(
-                color: dark
-                    ? scheme.outlineVariant
-                    : AppColors.inkInverse.withValues(alpha: 0.16),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDockItems() {
-    final scheme = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final slotWidth = constraints.maxWidth / _items.length;
-
-        return Stack(
-          children: [
-            // Latar pilihan meluncur mengikuti item aktif.
-            // Disembunyikan saat "+" aktif karena tombol plus sudah jadi
-            // indikator aktifnya sendiri.
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 380),
-              curve: Curves.easeOutCubic,
-              left: slotWidth * _selectedIndex,
-              top: 0,
-              bottom: 0,
-              width: slotWidth,
-              child: AnimatedOpacity(
-                opacity: _selectedIndex == 2 ? 0 : 1,
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOut,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.brightness == Brightness.dark
-                          ? scheme.primaryContainer
-                          : AppColors.inkInverse,
-                      borderRadius: BorderRadius.circular(23),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            Row(
-              children: [
-                for (var i = 0; i < _items.length; i++)
-                  Expanded(
-                    child: i == 2
-                        ? GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _select(2),
-                            child: const SizedBox.expand(),
-                          )
-                        : _buildDockItem(_items[i], i),
-                  ),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  // Tombol tengah: lebih besar, punya border sendiri, dan naik sedikit
-  // di atas dock biar jadi fokus utama.
-  Widget _buildPlusButton() {
-    final isSelected = _selectedIndex == 2;
-    final scheme = Theme.of(context).colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-
-    return Semantics(
-      key: const ValueKey('dock-item-2'),
-      button: true,
-      selected: isSelected,
-      label: context.strings.createTab,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _select(2),
-        child: AnimatedScale(
-          scale: isSelected ? 1.08 : 1.0,
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutBack,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            width: 64,
-            height: 64,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: dark ? scheme.surface : AppColors.surfaceInverse,
-              border: Border.all(
-                color: dark
-                    ? scheme.outlineVariant
-                    : AppColors.inkInverse.withValues(
-                        alpha: isSelected ? 1 : 0.85,
-                      ),
-                width: isSelected ? 2 : 1.5,
-              ),
-              boxShadow: dark
-                  ? null
-                  : [
-                      BoxShadow(
-                        color: scheme.shadow.withValues(alpha: 0.4),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                child: SizedBox(
+                  height: 48,
+                  child: Row(
+                    spacing: AppSpacing.xs,
+                    children: [
+                      for (var i = 0; i < _items.length; i++)
+                        Expanded(child: _buildDockItem(_items[i], i)),
                     ],
-            ),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: dark
-                    ? (isSelected
-                          ? scheme.primaryContainer
-                          : scheme.surfaceContainerHigh)
-                    : (isSelected
-                          ? AppColors.inkInverse
-                          : AppColors.primary800),
-              ),
-              child: Center(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
-                  transitionBuilder: (child, animation) {
-                    return FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(scale: animation, child: child),
-                    );
-                  },
-                  child: Icon(
-                    Icons.add_rounded,
-                    key: ValueKey(isSelected),
-                    size: 30,
-                    color: dark
-                        ? (isSelected
-                              ? scheme.onPrimaryContainer
-                              : scheme.onSurface)
-                        : (isSelected
-                              ? AppColors.primary900
-                              : AppColors.inkInverse),
                   ),
                 ),
               ),
@@ -333,6 +140,15 @@ class _DockShellState extends State<DockShell> {
   Widget _buildDockItem(_DockItem item, int index) {
     final isSelected = _selectedIndex == index;
     final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final inverse = isSelected && index == 2 && !dark;
+    final (background, foreground) = switch ((isSelected, dark, inverse)) {
+      (false, _, _) => (Colors.transparent, scheme.onSurfaceVariant),
+      (true, true, _) => (scheme.primaryContainer, scheme.onPrimaryContainer),
+      (true, false, true) => (scheme.onPrimary, scheme.primary),
+      _ => (scheme.primary, scheme.onPrimary),
+    };
+    const shape = StadiumBorder();
 
     return Semantics(
       key: ValueKey('dock-item-$index'),
@@ -341,36 +157,26 @@ class _DockShellState extends State<DockShell> {
       label: switch (index) {
         0 => context.strings.homeTab,
         1 => context.strings.searchTab,
+        2 => context.strings.createTab,
         3 => context.strings.mapTab,
         _ => context.strings.profile,
       },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _select(index),
-        child: Center(
-          child: AnimatedScale(
-            scale: isSelected ? 1.0 : 0.88,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutBack,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(scale: animation, child: child),
-                );
-              },
+      child: Ink(
+        decoration: ShapeDecoration(color: background, shape: shape),
+        child: InkWell(
+          customBorder: shape,
+          onTap: () => _select(index),
+          child: Center(
+            child: AnimatedScale(
+              scale: isSelected ? 1.0 : 0.88,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : AppMotion.base,
+              curve: Curves.easeOutCubic,
               child: Icon(
                 isSelected ? item.activeIcon : item.icon,
-                key: ValueKey('$index-$isSelected'),
                 size: 26,
-                color: isSelected
-                    ? (scheme.brightness == Brightness.dark
-                          ? scheme.onPrimaryContainer
-                          : AppColors.primary900)
-                    : AppColors.inkInverse.withValues(alpha: 0.62),
+                color: foreground,
               ),
             ),
           ),
