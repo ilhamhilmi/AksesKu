@@ -18,11 +18,13 @@ class UserPostsPage extends StatefulWidget {
     required this.repository,
     required this.userId,
     required this.title,
+    this.initialPostId,
   });
 
   final PlaceRepository repository;
   final String userId;
   final String title;
+  final String? initialPostId;
 
   @override
   State<UserPostsPage> createState() => _UserPostsPageState();
@@ -33,6 +35,8 @@ class _UserPostsPageState extends State<UserPostsPage> {
   final _likedIds = <String>{};
   final _likePending = <String>{};
 
+  static const _centerKey = ValueKey('user-posts-center');
+  int _startIndex = 0;
   bool _loading = true;
   String? _error;
 
@@ -52,7 +56,11 @@ class _UserPostsPageState extends State<UserPostsPage> {
         posts.map((post) => post.id),
       );
       if (!mounted) return;
+      final selectedIndex = posts.indexWhere(
+        (post) => post.id == widget.initialPostId,
+      );
       setState(() {
+        _startIndex = selectedIndex < 0 ? 0 : selectedIndex;
         _posts
           ..clear()
           ..addAll(posts);
@@ -197,35 +205,69 @@ class _UserPostsPageState extends State<UserPostsPage> {
       return Center(child: Text(context.strings.noPosts));
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.page,
-        AppSpacing.md,
-        AppSpacing.page,
-        AppSpacing.xxl,
-      ),
-      itemCount: _posts.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
-      itemBuilder: (context, index) {
-        final post = _posts[index];
-        return PostCard(
-          onProfile: profileLink(context, widget.repository, post.posterId),
-          post: post,
-          isLiked: _likedIds.contains(post.id),
-          onLike: () => _toggleLike(post),
-          onDetail: () => _openDetail(post),
-          onNavigate: () => openNavigationForPost(context, post),
-          onMenu: () => showPostMenu(
-            context,
-            post: post,
-            repository: widget.repository,
-            onDeleted: () => setState(() {
-              _posts.removeWhere((item) => item.id == post.id);
-              _likedIds.remove(post.id);
-            }),
+    // The center sliver starts at scroll offset zero. Newer cards grow
+    // above it, so both sides stay lazy even with variable-height cards.
+    return CustomScrollView(
+      center: _centerKey,
+      slivers: [
+        if (_startIndex > 0)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.page,
+              AppSpacing.md,
+              AppSpacing.page,
+              AppSpacing.lg - AppSpacing.md,
+            ),
+            sliver: SliverList.separated(
+              itemCount: _startIndex,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
+              itemBuilder: (context, index) =>
+                  _buildPost(_posts[_startIndex - 1 - index]),
+            ),
           ),
-        );
-      },
+        SliverPadding(
+          key: _centerKey,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            AppSpacing.md,
+            AppSpacing.page,
+            AppSpacing.xxl,
+          ),
+          sliver: SliverList.separated(
+            itemCount: _posts.length - _startIndex,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.lg),
+            itemBuilder: (context, index) =>
+                _buildPost(_posts[_startIndex + index]),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPost(Post post) {
+    return PostCard(
+      key: ValueKey(post.id),
+      onProfile: profileLink(context, widget.repository, post.posterId),
+      post: post,
+      isLiked: _likedIds.contains(post.id),
+      onLike: () => _toggleLike(post),
+      onDetail: () => _openDetail(post),
+      onNavigate: () => openNavigationForPost(context, post),
+      onMenu: () => showPostMenu(
+        context,
+        post: post,
+        repository: widget.repository,
+        onDeleted: () => setState(() {
+          final index = _posts.indexWhere((item) => item.id == post.id);
+          if (index < 0) return;
+          _posts.removeAt(index);
+          _likedIds.remove(post.id);
+          if (index < _startIndex ||
+              (_startIndex > 0 && _startIndex == _posts.length)) {
+            _startIndex--;
+          }
+        }),
+      ),
     );
   }
 }

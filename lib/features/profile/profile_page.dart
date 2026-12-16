@@ -120,7 +120,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _openPosts() async {
+  Future<void> _openPosts(String postId) async {
     final repository = widget.repository;
     final user = repository?.currentUser;
     if (repository == null || user == null) return;
@@ -132,6 +132,7 @@ class _ProfilePageState extends State<ProfilePage> {
           repository: repository,
           userId: widget.userId ?? user.id,
           title: name.isEmpty ? context.strings.posts : name,
+          initialPostId: postId,
         ),
       ),
     );
@@ -403,7 +404,7 @@ class _ProfilePageState extends State<ProfilePage> {
       itemBuilder: (context, index) {
         final post = posts[index];
         return GestureDetector(
-          onTap: _openPosts,
+          onTap: () => _openPosts(post.id),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppSpacing.md),
             child: PostThumbnail(url: post.coverUrl),

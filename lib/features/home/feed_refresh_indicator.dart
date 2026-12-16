@@ -1,0 +1,163 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_spinkit/flutter_spinkit.dart';
+
+import '../../design_system/app_colors.dart';
+import '../../l10n/l10n.dart';
+
+const _pullTravel = 83.0;
+
+/// Four-dot indicator over Flutter's native refresh gesture.
+class FeedRefreshIndicator extends StatefulWidget {
+  const FeedRefreshIndicator({
+    super.key,
+    required this.onRefresh,
+    required this.child,
+  });
+
+  final RefreshCallback onRefresh;
+  final Widget child;
+
+  @override
+  State<FeedRefreshIndicator> createState() => _FeedRefreshIndicatorState();
+}
+
+class _FeedRefreshIndicatorState extends State<FeedRefreshIndicator>
+    with SingleTickerProviderStateMixin {
+  late final _pull = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 190),
+  );
+  RefreshIndicatorStatus? _status;
+  double _releasePull = 0;
+
+  void _onStatus(RefreshIndicatorStatus? status) {
+    if (status == RefreshIndicatorStatus.snap) _releasePull = _pull.value;
+    setState(() => _status = status);
+    if (status == RefreshIndicatorStatus.snap ||
+        status == RefreshIndicatorStatus.canceled) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _pull.value = 0;
+      } else {
+        _pull.reverse();
+      }
+    }
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 ||
+        (_status != RefreshIndicatorStatus.drag &&
+            _status != RefreshIndicatorStatus.armed)) {
+      return false;
+    }
+    final delta = switch (notification) {
+      OverscrollNotification(:final overscroll) => -overscroll,
+      ScrollUpdateNotification(:final scrollDelta) => -(scrollDelta ?? 0),
+      _ => 0.0,
+    };
+    if (delta != 0) {
+      _pull.value = (_pull.value + delta / 120).clamp(0.0, 1.0);
+    }
+    return false;
+  }
+
+  @override
+  void dispose() {
+    _pull.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final refreshing =
+        _status == RefreshIndicatorStatus.snap ||
+        _status == RefreshIndicatorStatus.refresh;
+    final finished = _status == RefreshIndicatorStatus.done;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    const dot = Icon(Icons.circle, size: 5, color: Colors.white);
+    return Stack(
+      children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: RefreshIndicator.noSpinner(
+            onRefresh: widget.onRefresh,
+            onStatusChange: _onStatus,
+            child: widget.child,
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 120,
+          child: IgnorePointer(
+            child: Semantics(
+              liveRegion: refreshing,
+              label: refreshing ? context.strings.refreshingHome : null,
+              child: AnimatedOpacity(
+                duration: finished && !reduceMotion
+                    ? const Duration(milliseconds: 160)
+                    : Duration.zero,
+                opacity: _status == null || finished ? 0 : 1,
+                child: AnimatedBuilder(
+                  animation: _pull,
+                  builder: (context, child) {
+                    final dragY = _pullTravel * _pull.value + 10;
+                    const restingY = 55.0;
+                    final double centerY;
+                    if (refreshing || finished) {
+                      final remaining = _releasePull == 0
+                          ? 0.0
+                          : _pull.value / _releasePull;
+                      centerY =
+                          restingY +
+                          (_pullTravel * _releasePull + 10 - restingY) *
+                              remaining;
+                    } else {
+                      centerY = dragY;
+                    }
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: Transform.translate(
+                        offset: Offset(0, centerY - 18),
+                        child: Transform.scale(
+                          scale: refreshing || finished
+                              ? 1
+                              : (_pull.value * 3).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      ),
+                    );
+                  },
+                  child: SizedBox.square(
+                    dimension: 36,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.secondary400,
+                      ),
+                      child: Center(
+                        child: refreshing && !reduceMotion
+                            ? const SpinKitFadingFour(
+                                color: Colors.white,
+                                size: 23,
+                              )
+                            : const SizedBox.square(
+                                dimension: 14,
+                                child: Wrap(
+                                  spacing: 4,
+                                  runSpacing: 4,
+                                  children: [dot, dot, dot, dot],
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

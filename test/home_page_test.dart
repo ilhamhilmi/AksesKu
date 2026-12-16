@@ -58,7 +58,7 @@ Future<void> pumpHome(
 }
 
 void main() {
-  testWidgets('tarikan yang cukup memicu water drop sampai refresh selesai', (
+  testWidgets('indikator empat titik tampil sampai refresh selesai', (
     tester,
   ) async {
     final repository = _PendingFeed()..response.complete([samplePost]);

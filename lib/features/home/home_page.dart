@@ -9,7 +9,7 @@ import '../../models/post.dart';
 import '../../widgets/post_card.dart';
 import '../../widgets/post_menu.dart';
 import '../../widgets/skeleton.dart';
-import 'water_drop_refresh.dart';
+import 'feed_refresh_indicator.dart';
 import '../detail/place_detail_page.dart';
 import '../help/help_center_page.dart';
 import '../navigation/open_navigation.dart';
@@ -314,7 +314,7 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    return WaterDropRefresh(
+    return FeedRefreshIndicator(
       onRefresh: _refresh,
       child: _buildFeed(bottomInset),
     );
