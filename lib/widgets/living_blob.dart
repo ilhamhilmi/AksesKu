@@ -26,10 +26,12 @@ class LivingBlob extends StatelessWidget {
     super.key,
     this.state = LivingBlobState.idle,
     this.size = 96,
+    this.animate = false,
   });
 
   final LivingBlobState state;
   final double size;
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +42,7 @@ class LivingBlob extends StatelessWidget {
       excludeFromSemantics: true,
     );
     final floats =
-        state == LivingBlobState.loading &&
+        (animate || state == LivingBlobState.loading) &&
         !MediaQuery.disableAnimationsOf(context) &&
         TickerMode.valuesOf(context).enabled;
     return floats ? _FloatingBlob(child: image) : image;

@@ -8,8 +8,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:hci_flutter/core/config/app_preferences.dart';
 import 'package:hci_flutter/core/config/browse_location.dart';
 import 'package:hci_flutter/features/auth/login_page.dart';
+import 'package:hci_flutter/features/onboarding/onboarding_art.dart';
 import 'package:hci_flutter/features/shell/dock_shell.dart';
 import 'package:hci_flutter/main.dart';
+import 'package:hci_flutter/widgets/living_blob.dart';
 
 class _TestAuth extends Fake implements GoTrueClient {
   final changes = StreamController<AuthState>.broadcast();
@@ -26,7 +28,68 @@ class _TestClient extends Fake implements SupabaseClient {
   final _TestAuth auth = _TestAuth();
 }
 
+Future<void> settle(WidgetTester tester) async {
+  // Onboarding blob beranimasi terus, jadi jangan pakai pumpAndSettle.
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
 void main() {
+  testWidgets('blob onboarding beranimasi di ketiga langkah', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final step in OnboardingStep.values.take(3))
+                  OnboardingArt(step: step),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(LivingBlob), findsNWidgets(3));
+    expect(
+      find.descendant(
+        of: find.byType(OnboardingArt),
+        matching: find.byType(SlideTransition),
+      ),
+      findsNWidgets(3),
+    );
+    final slide = tester
+        .widgetList<SlideTransition>(
+          find.descendant(
+            of: find.byType(OnboardingArt),
+            matching: find.byType(SlideTransition),
+          ),
+        )
+        .first;
+    final before = slide.position.value;
+    final sticker = find
+        .descendant(
+          of: find.byType(OnboardingArt),
+          matching: find.byType(Transform),
+        )
+        .first;
+    final stickerBefore = tester
+        .widget<Transform>(sticker)
+        .transform
+        .getTranslation()
+        .y;
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(slide.position.value, isNot(before));
+    expect(
+      tester.widget<Transform>(sticker).transform.getTranslation().y,
+      isNot(stickerBefore),
+    );
+  });
+
   testWidgets('onboarding melanjutkan langkah dan preferensi sebelum login', (
     tester,
   ) async {
@@ -44,7 +107,7 @@ void main() {
       await tester.pumpWidget(
         RangkulApp(client: client, preferences: preferences),
       );
-      await tester.pumpAndSettle();
+      await settle(tester);
       return preferences;
     }
 
@@ -52,14 +115,14 @@ void main() {
     expect(find.text('Selamat datang di AksesKu'), findsOneWidget);
     expect(find.byType(LoginPage), findsNothing);
     await tester.tap(find.widgetWithText(TextButton, 'Selanjutnya'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Atur tampilanmu'), findsOneWidget);
 
     await tester.tap(find.text('English (US)'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Make it yours'), findsOneWidget);
     await tester.tap(find.text('Dark Mode'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     final next = find.widgetWithText(TextButton, 'Next');
     expect(Theme.of(tester.element(next)).brightness, Brightness.dark);
     final skip = find.widgetWithText(TextButton, 'Skip');
@@ -85,16 +148,16 @@ void main() {
       greaterThan(tester.getBottomRight(find.byType(SwitchListTile)).dy),
     );
     await tester.tap(next);
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     await tester.ensureVisible(find.text('Near me'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.text('Near me'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.ensureVisible(find.text('100 km'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(find.text('100 km'));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     final resumed = await openApp();
     expect(resumed.onboardingStep, OnboardingStep.location);
@@ -111,7 +174,7 @@ void main() {
     );
 
     await tester.tap(find.widgetWithText(TextButton, 'Start now'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byType(LoginPage), findsOneWidget);
 
     final completed = await openApp();
@@ -119,7 +182,7 @@ void main() {
     expect(completed.browseLocation.radiusKm, 100);
     expect(find.byType(LoginPage), findsOneWidget);
     await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Welcome to AksesKu'), findsOneWidget);
     expect(completed.onboardingStep, OnboardingStep.welcome);
     expect(completed.browseLocation.radiusKm, 100);
@@ -127,7 +190,7 @@ void main() {
 
     for (final label in ['Next', 'Next', 'Start now']) {
       await tester.tap(find.widgetWithText(TextButton, label));
-      await tester.pumpAndSettle();
+      await settle(tester);
     }
     expect(find.byType(LoginPage), findsOneWidget);
 
@@ -144,7 +207,7 @@ void main() {
     );
     client.auth.currentSession = session;
     client.auth.changes.add(AuthState(AuthChangeEvent.signedIn, session));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.byType(DockShell), findsOneWidget);
   });
 
@@ -158,7 +221,7 @@ void main() {
     await tester.pumpWidget(
       RangkulApp(client: client, preferences: preferences),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     final pager = find.byType(PageView);
     final controller = tester.widget<PageView>(pager).controller!;
@@ -168,25 +231,25 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(controller.page, allOf(greaterThan(0), lessThan(1)));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(preferences.onboardingStep, OnboardingStep.appearance);
 
     await tester.tap(previous);
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(preferences.onboardingStep, OnboardingStep.welcome);
     await tester.drag(pager, const Offset(-280, 0));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(preferences.onboardingStep, OnboardingStep.appearance);
 
     await tester.drag(pager, const Offset(280, 0));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(preferences.onboardingStep, OnboardingStep.welcome);
     await tester.drag(pager, const Offset(-280, 0));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(preferences.onboardingStep, OnboardingStep.appearance);
 
     await tester.tap(find.widgetWithText(TextButton, 'Lewati'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(preferences.onboardingStep, OnboardingStep.complete);
     expect(find.byType(LoginPage), findsOneWidget);
   });
@@ -199,7 +262,7 @@ void main() {
     final preferences = AppPreferences(store);
     addTearDown(preferences.dispose);
     await tester.pumpWidget(RangkulApp(preferences: preferences));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     Finder areaOption(String name) => find.descendant(
       of: find.byType(BottomSheet),
@@ -209,16 +272,16 @@ void main() {
     Future<void> openPicker() async {
       final choose = find.widgetWithText(ListTile, 'Pilih wilayah');
       await tester.ensureVisible(choose);
-      await tester.pumpAndSettle();
+      await settle(tester);
       await tester.tap(choose);
-      await tester.pumpAndSettle();
+      await settle(tester);
     }
 
     Future<void> select(String name, String code) async {
       await tester.tap(areaOption(name));
-      await tester.pumpAndSettle();
+      await settle(tester);
       await tester.tap(find.text('Pakai wilayah ini'));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(AppPreferences(store).browseLocation.areaCode, code);
     }
 
@@ -228,14 +291,14 @@ void main() {
 
     await openPicker();
     await tester.tap(areaOption('Jawa'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await select('DI Yogyakarta', '34');
 
     await openPicker();
     await tester.tap(areaOption('Jawa'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.tap(areaOption('Jawa Barat'));
-    await tester.pumpAndSettle();
+    await settle(tester);
     await tester.scrollUntilVisible(
       areaOption('Kabupaten Bogor'),
       120,
@@ -244,7 +307,7 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
     await select('Kabupaten Bogor', '32.01');
     expect(find.text('Kabupaten Bogor'), findsOneWidget);
   });
