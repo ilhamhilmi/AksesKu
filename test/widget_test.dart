@@ -104,7 +104,7 @@ void main() {
     expect(shell().index, 0);
   });
 
-  testWidgets('dock terang sejajar dan membalik warna saat + aktif', (
+  testWidgets('dock terang sejajar dan memakai warna aktif yang sama', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(320, 720));
@@ -130,16 +130,16 @@ void main() {
     }
     expect(dockItemDecoration(tester, 0).shape, isA<StadiumBorder>());
     expect(dockItemDecoration(tester, 0).color, colors.primary);
-    expect(icon(0).color, Colors.white);
+    expect(icon(0).color, colors.onPrimary);
     final plusOutline = dockItemDecoration(tester, 2).shape as StadiumBorder;
     expect(plusOutline.side, BorderSide.none);
 
     await tester.tap(dockItem(2));
     await tester.pumpAndSettle();
     final plus = dockItemDecoration(tester, 2);
-    expect(plus.color, Colors.white);
+    expect(plus.color, colors.primary);
     expect(plus.shape, plusOutline);
-    expect(icon(2).color, colors.primary);
+    expect(icon(2).color, colors.onPrimary);
     expect(tester.getCenter(dockItem(2)), center);
     expect(tester.widget<Semantics>(dockItem(2)).properties.selected, isTrue);
   });

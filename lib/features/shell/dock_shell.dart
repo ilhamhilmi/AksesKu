@@ -141,12 +141,10 @@ class _DockShellState extends State<DockShell> {
     final isSelected = _selectedIndex == index;
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
-    final inverse = isSelected && index == 2 && !dark;
-    final (background, foreground) = switch ((isSelected, dark, inverse)) {
-      (false, _, _) => (Colors.transparent, scheme.onSurfaceVariant),
-      (true, true, _) => (scheme.primaryContainer, scheme.onPrimaryContainer),
-      (true, false, true) => (scheme.onPrimary, scheme.primary),
-      _ => (scheme.primary, scheme.onPrimary),
+    final (background, foreground) = switch ((isSelected, dark)) {
+      (false, _) => (Colors.transparent, scheme.onSurfaceVariant),
+      (true, true) => (scheme.primaryContainer, scheme.onPrimaryContainer),
+      (true, false) => (scheme.primary, scheme.onPrimary),
     };
     const shape = StadiumBorder();
 

@@ -91,7 +91,7 @@ Jadi jangan hardcode warna/ukuran kalau ada token-nya.
 ## Catatan
 
 - Dock berbentuk kapsul dengan garis tipis. Pada tema terang, ikon aktif
-  putih di atas biru. Tombol tambah aktif memakai warna kebalikan.
+  putih di atas biru, termasuk tombol tambah.
 - Warna kartu kategori diambil dari `PlaceCategory.strongColor` dengan gradient
   tipis (lebih terang → base → lebih gelap); label memakai `inkInverse` dan
   ikon menjadi watermark gelap semi-transparan di kanan bawah kartu.
