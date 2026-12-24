@@ -87,6 +87,11 @@ extension AppLocalizationsContext on BuildContext {
       strings.notificationsLoadConnection,
     'Periksa kembali isian postinganmu.' => strings.invalidPost,
     'Gagal menyimpan postingan. Coba lagi.' => strings.postSaveFailed,
+    'Moderasi sedang tidak tersedia. Coba lagi.' =>
+      strings.moderationUnavailable,
+    'Postingan tidak tayang karena isinya tidak relevan dengan aksesibilitas tempat.' =>
+      strings.postNotRelevant,
+    'Laporan gagal dikirim. Coba lagi.' => strings.reportFailed,
     'Gagal mengunggah foto atau menyimpan postingan. Periksa koneksi lalu coba lagi.' =>
       strings.postSaveConnection,
     'Postingan tidak ditemukan.' => strings.postNotFound,

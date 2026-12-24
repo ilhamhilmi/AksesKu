@@ -86,5 +86,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Laporkan postingan'), findsOneWidget);
+    await tester.tap(find.text('Spam atau promosi'));
+    await tester.enterText(find.byType(TextField), '  Iklan tidak terkait.  ');
+    final send = find.widgetWithText(FilledButton, 'Kirim laporan');
+    await tester.ensureVisible(send);
+
+    repository.reportError = const PlaceDataException(
+      'Laporan gagal dikirim. Coba lagi.',
+    );
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Laporan gagal dikirim. Coba lagi.'), findsOneWidget);
+    expect(find.text('Laporan terkirim. Terima kasih.'), findsNothing);
+
+    repository.reportError = null;
+    await tester.ensureVisible(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(repository.lastReport?.placeId, 'post-1');
+    expect(repository.lastReport?.reasons, ['spam']);
+    expect(repository.lastReport?.note, 'Iklan tidak terkait.');
+    expect(find.text('Laporan terkirim. Terima kasih.'), findsOneWidget);
   });
 }

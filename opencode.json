@@ -8,7 +8,7 @@
       "figcraft": {
         "type": "local",
         "command": [
-          "/snap/bin/figcraft.cli",
+          "C:/Program Files/ArtCraft/FigCraft/figcraft-cli.exe",
           "mcp",
           "--attach",
           "47800"

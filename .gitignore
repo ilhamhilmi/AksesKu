@@ -50,5 +50,6 @@ app.*.map.json
 .widget_preview/
 
 # Local Supabase / environment credentials
+/supabase/.temp/
 /config/dev.json
 /config/prod.json

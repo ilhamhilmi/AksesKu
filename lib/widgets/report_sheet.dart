@@ -1,11 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/data/place_repository.dart';
 import '../design_system/app_colors.dart';
 import '../design_system/app_tokens.dart';
 import '../l10n/l10n.dart';
+import '../models/post.dart';
 
-/// Panel laporan postingan. `true` bila pengguna mengirim laporan.
-Future<bool> showReportSheet(BuildContext context, String placeName) async {
+Future<void> showReportSheet(
+  BuildContext context,
+  Post post,
+  PlaceRepository? repository,
+) async {
+  if (repository == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.strings.databaseNotConfigured)),
+    );
+    return;
+  }
   final reported = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -16,23 +27,53 @@ Future<bool> showReportSheet(BuildContext context, String placeName) async {
         top: Radius.circular(AppRadius.sheet),
       ),
     ),
-    builder: (context) => _ReportSheet(placeName: placeName),
+    builder: (context) => _ReportSheet(post: post, repository: repository),
   );
-  return reported ?? false;
+  if (reported == true && context.mounted) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(context.strings.reportSent)));
+  }
 }
 
 class _ReportSheet extends StatefulWidget {
-  const _ReportSheet({required this.placeName});
+  const _ReportSheet({required this.post, required this.repository});
 
-  final String placeName;
+  final Post post;
+  final PlaceRepository repository;
 
   @override
   State<_ReportSheet> createState() => _ReportSheetState();
 }
 
 class _ReportSheetState extends State<_ReportSheet> {
-  final _selected = <int>{};
+  final _selected = <String>{};
   final _noteController = TextEditingController();
+  bool _submitting = false;
+  String? _error;
+
+  Future<void> _submit() async {
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await widget.repository.reportPost(
+        widget.post.id,
+        reasons: _selected.toList(),
+        note: _noteController.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } on AuthRequiredException {
+      if (mounted) setState(() => _error = context.strings.sessionExpired);
+    } on PlaceDataException catch (error) {
+      if (mounted) {
+        setState(() => _error = context.localizeMessage(error.message));
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -44,13 +85,13 @@ class _ReportSheetState extends State<_ReportSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = context.strings;
-    final reasons = [
-      strings.incorrectInformation,
-      strings.inappropriateContent,
-      strings.spam,
-      strings.notAccessibilityRelated,
-      strings.other,
-    ];
+    final reasons = {
+      'incorrect_information': strings.incorrectInformation,
+      'inappropriate_content': strings.inappropriateContent,
+      'spam': strings.spam,
+      'not_accessibility_related': strings.notAccessibilityRelated,
+      'other': strings.other,
+    };
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -85,32 +126,36 @@ class _ReportSheetState extends State<_ReportSheet> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: _submitting
+                      ? null
+                      : () => Navigator.of(context).pop(false),
                   tooltip: context.strings.close,
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
             ),
             Text(
-              widget.placeName,
+              widget.post.placeName,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            for (final (index, reason) in reasons.indexed)
+            for (final reason in reasons.entries)
               CheckboxListTile(
-                value: _selected.contains(index),
-                onChanged: (checked) {
-                  setState(() {
-                    if (checked ?? false) {
-                      _selected.add(index);
-                    } else {
-                      _selected.remove(index);
-                    }
-                  });
-                },
-                title: Text(reason, style: theme.textTheme.bodyMedium),
+                value: _selected.contains(reason.key),
+                onChanged: _submitting
+                    ? null
+                    : (checked) {
+                        setState(() {
+                          if (checked ?? false) {
+                            _selected.add(reason.key);
+                          } else {
+                            _selected.remove(reason.key);
+                          }
+                        });
+                      },
+                title: Text(reason.value, style: theme.textTheme.bodyMedium),
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
                 activeColor: AppColors.primary600,
@@ -118,6 +163,7 @@ class _ReportSheetState extends State<_ReportSheet> {
             const SizedBox(height: AppSpacing.sm),
             TextField(
               controller: _noteController,
+              enabled: !_submitting,
               minLines: 2,
               maxLines: 3,
               maxLength: 300,
@@ -126,14 +172,22 @@ class _ReportSheetState extends State<_ReportSheet> {
                 alignLabelWithHint: true,
               ),
             ),
+            if (_error case final error?)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
             const SizedBox(height: AppSpacing.sm),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: _selected.isEmpty
-                    ? null
-                    : () => Navigator.of(context).pop(true),
-                child: Text(context.strings.sendReport),
+                onPressed: _selected.isEmpty || _submitting ? null : _submit,
+                child: Text(
+                  _submitting ? strings.sendingReport : strings.sendReport,
+                ),
               ),
             ),
           ],

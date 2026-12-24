@@ -40,3 +40,21 @@ Jika masih gagal, tutup AVD lalu jalankan dari PowerShell dengan DNS eksplisit
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd "<nama-avd>" -no-snapshot-load -dns-server "8.8.8.8,1.1.1.1"
 ```
+
+## Moderasi Gemini
+
+Siapkan `GEMINI_API_KEY` dan `GEMINI_MODEL` di **Edge Function Secrets**
+project Supabase tujuan. Gunakan `GEMINI_MODEL=gemini-3.6-flash`, yang
+sudah diuji dengan output JSON terstruktur untuk alur moderasi ini. Jangan
+masukkan secret Gemini ke konfigurasi Flutter.
+
+Deploy `place-moderation`, terapkan migrasi
+`20261224000000_place_moderation.sql`, lalu gunakan build Flutter baru.
+Migrasi menutup RPC pembuatan langsung untuk aplikasi versi lama.
+
+```bash
+supabase functions deploy place-moderation --remote=<project-ref> --use-api --no-verify-jwt
+```
+
+Edge Function tetap memvalidasi access token ke Supabase Auth pada setiap
+permintaan. Uji perubahan ini pada project pengembangan sebelum rollout.

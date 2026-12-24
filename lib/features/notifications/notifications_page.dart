@@ -9,7 +9,7 @@ import '../../widgets/skeleton.dart';
 import '../profile/user_posts_page.dart';
 import '../../l10n/l10n.dart';
 
-/// Kotak masuk: like yang digabung per postingan dan upgrade badge.
+/// Kotak masuk: like, upgrade badge, dan keputusan moderasi.
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key, this.repository});
 
@@ -183,18 +183,27 @@ class _NotificationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isBadge = item.type == MobileNotificationType.badge;
+    final isLike = item.type == MobileNotificationType.like;
     final strings = context.strings;
     final latest = item.actorNames.firstOrNull ?? strings.someone;
     final remaining = item.likeTotal - 1;
-    final description = isBadge
-        ? switch (item.level) {
-            1 => strings.bronzeBadgeNotification,
-            2 => strings.silverBadgeNotification,
-            _ => strings.goldBadgeNotification,
-          }
-        : remaining <= 0
-        ? strings.likeNotification(latest)
-        : strings.likesNotification(latest, remaining.toString());
+    final description = switch (item.type) {
+      MobileNotificationType.badge => switch (item.level) {
+        1 => strings.bronzeBadgeNotification,
+        2 => strings.silverBadgeNotification,
+        _ => strings.goldBadgeNotification,
+      },
+      MobileNotificationType.like =>
+        remaining <= 0
+            ? strings.likeNotification(latest)
+            : strings.likesNotification(latest, remaining.toString()),
+      MobileNotificationType.postRejected => strings.postRejectedNotification(
+        item.placeName,
+      ),
+      MobileNotificationType.postRemoved => strings.postRemovedNotification(
+        item.placeName,
+      ),
+    };
 
     return Material(
       color: Theme.of(context).colorScheme.surface,
@@ -214,8 +223,10 @@ class _NotificationCard extends StatelessWidget {
             children: [
               if (isBadge)
                 LevelBadge(totalLikes: _badgeThreshold(item.level), size: 26)
+              else if (isLike)
+                _AvatarStack(item: item)
               else
-                _AvatarStack(item: item),
+                const Icon(Icons.flag_outlined),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
@@ -223,7 +234,7 @@ class _NotificationCard extends StatelessWidget {
                   style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
                 ),
               ),
-              if (!isBadge && item.coverUrl.isNotEmpty) ...[
+              if (isLike && item.coverUrl.isNotEmpty) ...[
                 const SizedBox(width: AppSpacing.md),
                 _Cover(url: item.coverUrl),
               ],

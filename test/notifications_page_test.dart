@@ -102,6 +102,26 @@ void main() {
     expect(find.byType(LevelBadge), findsOneWidget);
   });
 
+  testWidgets('kotak masuk membedakan postingan tidak tayang dan diturunkan', (
+    tester,
+  ) async {
+    await _pumpNotifications(tester, [
+      mobileNotificationFromJson({
+        'id': '1',
+        'type': 'POST_REJECTED',
+        'place_name': 'Taman A',
+      }),
+      mobileNotificationFromJson({
+        'id': '2',
+        'type': 'POST_REMOVED',
+        'place_name': 'Taman B',
+      }),
+    ]);
+
+    expect(find.textContaining('“Taman A” tidak tayang'), findsOneWidget);
+    expect(find.textContaining('“Taman B” diturunkan'), findsOneWidget);
+  });
+
   testWidgets('tap notifikasi like membuka halaman postingan pengguna', (
     tester,
   ) async {

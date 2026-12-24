@@ -114,13 +114,14 @@ class UserProfileData {
   int get postCount => posts.length;
 }
 
-enum MobileNotificationType { like, badge }
+enum MobileNotificationType { like, badge, postRejected, postRemoved }
 
 /// Satu baris kotak masuk: like yang digabung per postingan, atau upgrade badge.
 class MobileNotification {
   const MobileNotification({
     required this.id,
     required this.type,
+    this.placeName = '',
     this.coverUrl = '',
     this.actorNames = const [],
     this.actorAvatars = const [],
@@ -130,6 +131,7 @@ class MobileNotification {
 
   final String id;
   final MobileNotificationType type;
+  final String placeName;
   final String coverUrl;
 
   /// Penyuka terbaru lebih dulu, maksimal 2.
@@ -183,7 +185,7 @@ abstract interface class PlaceRepository {
 
   Future<Set<String>> fetchLikedPlaceIds(Iterable<String> placeIds);
 
-  /// Unggah foto lalu buat postingan yang langsung tayang.
+  /// Unggah foto dan kirim postingan untuk moderasi sebelum tayang.
   Future<void> createPost({
     required String name,
     required PlaceCategory category,
@@ -192,6 +194,12 @@ abstract interface class PlaceRepository {
     required double latitude,
     required double longitude,
     required List<PostPhoto> photos,
+  });
+
+  Future<void> reportPost(
+    String placeId, {
+    required List<String> reasons,
+    required String note,
   });
 
   /// Hapus postingan milik pengguna yang sedang masuk beserta fotonya.
@@ -764,7 +772,6 @@ class SupabasePlaceRepository implements PlaceRepository {
 
     final bucket = _client.storage.from('place-photos');
     final paths = <String>[];
-    final urls = <String>[];
 
     try {
       final stamp = DateTime.now().microsecondsSinceEpoch;
@@ -777,35 +784,96 @@ class SupabasePlaceRepository implements PlaceRepository {
           fileOptions: FileOptions(contentType: _contentType(photo.extension)),
         );
         paths.add(path);
-        urls.add(bucket.getPublicUrl(path));
       }
-
-      await _client.rpc(
-        'create_place_post',
-        params: {
-          'p_name': name,
-          'p_category': _categoryToDb(category),
-          'p_description': description,
-          'p_facilities': [
-            for (final facility in facilities) _facilityToDb(facility),
-          ],
-          'p_latitude': latitude,
-          'p_longitude': longitude,
-          'p_photo_urls': urls,
-        },
-      );
-    } on PostgrestException catch (error) {
-      await _removeUploads(paths);
-      if (error.code == '42501') throw const AuthRequiredException();
-      if (error.code == '22023') {
-        throw const PlaceDataException('Periksa kembali isian postinganmu.');
-      }
-      throw const PlaceDataException('Gagal menyimpan postingan. Coba lagi.');
     } catch (_) {
       await _removeUploads(paths);
       throw const PlaceDataException(
         'Gagal mengunggah foto atau menyimpan postingan. Periksa koneksi lalu coba lagi.',
       );
+    }
+
+    final FunctionResponse response;
+    try {
+      response = await _client.functions.invoke(
+        'place-moderation',
+        body: {
+          'action': 'create',
+          'name': name,
+          'category': _categoryToDb(category),
+          'description': description,
+          'facilities': facilities.map(_facilityToDb).toList(),
+          'latitude': latitude,
+          'longitude': longitude,
+          'photoPaths': paths,
+        },
+      );
+    } on FunctionException catch (error) {
+      final details = error.details;
+      final code = details is Map ? details['code'] : null;
+      if (error.status == 401 ||
+          code == 'INVALID_POST' ||
+          code == 'MODERATION_UNAVAILABLE') {
+        await _removeUploads(paths);
+      }
+      if (error.status == 401) throw const AuthRequiredException();
+      if (code == 'INVALID_POST') {
+        throw const PlaceDataException('Periksa kembali isian postinganmu.');
+      }
+      if (code == 'MODERATION_UNAVAILABLE') {
+        throw const PlaceDataException(
+          'Moderasi sedang tidak tersedia. Coba lagi.',
+        );
+      }
+      throw const PlaceDataException('Gagal menyimpan postingan. Coba lagi.');
+    } catch (_) {
+      // The server may have saved the post before the connection dropped.
+      throw const PlaceDataException(
+        'Gagal mengunggah foto atau menyimpan postingan. Periksa koneksi lalu coba lagi.',
+      );
+    }
+
+    final data = response.data;
+    if (data is Map && data['published'] == true) return;
+    if (data is Map && data['published'] == false) {
+      await _removeUploads(paths);
+      throw const PlaceDataException(
+        'Postingan tidak tayang karena isinya tidak relevan dengan aksesibilitas tempat.',
+      );
+    }
+    throw const PlaceDataException('Gagal menyimpan postingan. Coba lagi.');
+  }
+
+  @override
+  Future<void> reportPost(
+    String placeId, {
+    required List<String> reasons,
+    required String note,
+  }) async {
+    if (_client.auth.currentUser == null) throw const AuthRequiredException();
+
+    final FunctionResponse response;
+    try {
+      response = await _client.functions.invoke(
+        'place-moderation',
+        body: {
+          'action': 'report',
+          'placeId': placeId,
+          'reasons': reasons,
+          'note': note,
+        },
+      );
+    } on FunctionException catch (error) {
+      if (error.status == 401) throw const AuthRequiredException();
+      if (error.status == 404) {
+        throw const PlaceDataException('Postingan ini tidak tersedia.');
+      }
+      throw const PlaceDataException('Laporan gagal dikirim. Coba lagi.');
+    } catch (_) {
+      throw const PlaceDataException('Laporan gagal dikirim. Coba lagi.');
+    }
+    final data = response.data;
+    if (data is! Map || data['reported'] != true) {
+      throw const PlaceDataException('Laporan gagal dikirim. Coba lagi.');
     }
   }
 
@@ -885,9 +953,13 @@ String? _safeKeyword(String? query) {
 MobileNotification mobileNotificationFromJson(Map<String, dynamic> json) {
   return MobileNotification(
     id: json['id'] as String,
-    type: json['type'] == 'BADGE'
-        ? MobileNotificationType.badge
-        : MobileNotificationType.like,
+    type: switch (json['type']) {
+      'BADGE' => MobileNotificationType.badge,
+      'POST_REJECTED' => MobileNotificationType.postRejected,
+      'POST_REMOVED' => MobileNotificationType.postRemoved,
+      _ => MobileNotificationType.like,
+    },
+    placeName: json['place_name'] as String? ?? '',
     coverUrl: json['cover_url'] as String? ?? '',
     actorNames:
         (json['actor_names'] as List?)?.whereType<String>().toList() ??

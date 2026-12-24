@@ -267,9 +267,21 @@ class FakePlaceRepository implements PlaceRepository {
     lastPostPhotos = photos;
   }
 
+  ({String placeId, List<String> reasons, String note})? lastReport;
+  PlaceDataException? reportError;
+
+  @override
+  Future<void> reportPost(
+    String placeId, {
+    required List<String> reasons,
+    required String note,
+  }) async {
+    if (reportError case final error?) throw error;
+    lastReport = (placeId: placeId, reasons: reasons, note: note);
+  }
+
   /// ID dari pemanggilan deletePost terakhir, dipakai test.
   String? lastDeletedId;
-
   @override
   Future<void> deletePost(String placeId) async {
     lastDeletedId = placeId;

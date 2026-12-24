@@ -14,7 +14,8 @@ yang dipakai aplikasi tidak dibuat oleh migrasi dalam repositori ini.
 | `place_photos`, bucket `place-photos` | Foto tempat; foto pertama menjadi sampul |
 | `place_likes` | Relasi suka pengguna-tempat |
 | `place_comments` | Komentar: tempat, penulis, isi dan waktu; maksimal 500 karakter dan tidak boleh kosong |
-| `mobile_notifications` | Kotak masuk `LIKE` dan `BADGE`, termasuk `read_at` |
+| `mobile_notifications` | Kotak masuk like, badge, dan putusan moderasi, termasuk `read_at` |
+| `place_reports` | Satu laporan per akun per postingan; hanya backend yang dapat menulis |
 | bucket `profile-avatars` | Avatar publik PNG; unggah/hapus dibatasi ke folder pengguna |
 
 Username valid 3–30 karakter: huruf kecil ASCII, angka, garis bawah, dan
@@ -29,15 +30,19 @@ model Dart serta skema database tujuan.
 |---|---|
 | Feed dan profil | Baca `place_feed`, `profile_directory`; `search_profiles` untuk pencarian pengguna |
 | Like | `toggle_place_like`, `my_place_likes`; `user_like_totals` untuk total badge |
-| Buat postingan | Unggah 1–3 foto, lalu `create_place_post`; langsung `PUBLISHED` |
+| Buat postingan | Unggah 1–3 foto, lalu `place-moderation` memeriksa relevansi teks sebelum tayang |
+| Laporkan postingan | Pada ≥5 pelapor unik, `place-moderation` memeriksa ulang teks; arsip dan notifikasi jika tidak relevan |
 | Hapus postingan | `delete_place_post`, lalu klien mencoba menghapus foto di storage |
 | Komentar | Baca dan insert `place_comments`; hapus melalui `delete_place_comment` |
 | Aktivitas | `my_liked_posts` dan `my_comment_activity`, dengan limit dan offset |
 | Notifikasi | Baca `mobile_notifications`, `mark_mobile_notifications_read`, dan subscription Realtime |
 | Username | `username_available`; profil awal juga dibuat lewat trigger pendaftaran |
 
-RPC pembuatan memvalidasi nama maksimal 120 karakter, deskripsi maksimal
-4.000 karakter, koordinat, dan 1–3 URL foto. Validasi UI bisa lebih ketat.
+Pembuatan memvalidasi nama maksimal 120 karakter, deskripsi maksimal
+4.000 karakter, koordinat, dan 1–3 foto di folder pemilik. Validasi UI bisa lebih ketat.
+Jika Gemini tidak berhasil memutuskan, postingan baru tidak tayang dan harus
+dikirim ulang. Laporan tetap tersimpan; pengiriman laporan berikutnya dapat
+mencoba pemeriksaan ulang yang belum berhasil.
 Penghapusan postingan dibatasi pemilik pada RPC; penghapusan file storage
 sesudahnya bukan transaksi yang sama, sehingga file dapat tersisa jika gagal.
 Badge perunggu/perak/emas dimulai pada 25/50/100 like. Trigger notifikasi
@@ -51,7 +56,7 @@ dibatasi 30 hasil oleh migrasi.
 ## Migrasi dan keamanan
 
 Migrasi lokal berurutan dari `20261109000000_place_like_rpc.sql` hingga
-`20261128000000_usernames_and_comments.sql`. Migrasi tersebut mengandalkan
+`20261224000000_place_moderation.sql`. Migrasi tersebut mengandalkan
 skema dasar yang sudah ada, termasuk tabel tempat, profil, like, view feed,
 bucket foto dan enum terkait; migrasi ini bukan bootstrap database kosong.
 

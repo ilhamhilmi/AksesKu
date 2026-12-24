@@ -387,6 +387,18 @@
     }
   },
   "reportSent": "Laporan terkirim. Terima kasih.",
+  "sendingReport": "Mengirim laporan…",
+  "reportFailed": "Laporan gagal dikirim. Coba lagi.",
+  "moderationUnavailable": "Moderasi sedang tidak tersedia. Coba lagi.",
+  "postNotRelevant": "Postingan tidak tayang karena isinya tidak relevan dengan aksesibilitas tempat.",
+  "postRejectedNotification": "Postingan “{placeName}” tidak tayang karena isinya tidak relevan dengan aksesibilitas tempat.",
+  "@postRejectedNotification": {
+    "placeholders": {"placeName": {"type": "String"}}
+  },
+  "postRemovedNotification": "Setelah diperiksa ulang, postingan “{placeName}” diturunkan karena isinya tidak relevan dengan aksesibilitas tempat.",
+  "@postRemovedNotification": {
+    "placeholders": {"placeName": {"type": "String"}}
+  },
   "placeDetails": "Detail Tempat",
   "postedOn": "Diposting {arg1}",
   "@postedOn": {

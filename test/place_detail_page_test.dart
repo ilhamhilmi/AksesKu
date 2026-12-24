@@ -127,7 +127,8 @@ void main() {
   testWidgets('Laporkan membuka pilihan alasan dan keterangan opsional', (
     tester,
   ) async {
-    await pumpDetail(tester);
+    final repository = FakePlaceRepository();
+    await pumpDetail(tester, repository: repository);
 
     await tester.tap(find.text('Laporkan'));
     await tester.pumpAndSettle();
@@ -155,6 +156,10 @@ void main() {
 
     expect(find.text('Laporan terkirim. Terima kasih.'), findsOneWidget);
     expect(find.text('Laporkan postingan'), findsNothing);
+    expect(repository.lastReport?.reasons, [
+      'incorrect_information',
+      'inappropriate_content',
+    ]);
   });
 
   testWidgets('komentar dibatasi tingginya dan bisa di-scroll', (tester) async {

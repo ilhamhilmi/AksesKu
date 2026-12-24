@@ -209,14 +209,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     }
   }
 
-  Future<void> _report() async {
-    final reported = await showReportSheet(context, widget.post.placeName);
-    if (!reported || !mounted) return;
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(context.strings.reportSent)));
-  }
+  Future<void> _report() =>
+      showReportSheet(context, widget.post, widget.repository);
 
   @override
   Widget build(BuildContext context) {

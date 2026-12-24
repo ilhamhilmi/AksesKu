@@ -62,9 +62,7 @@ Future<void> showPostMenu(
   if (action == null || !context.mounted) return;
 
   if (action == 'report') {
-    final reported = await showReportSheet(context, post.placeName);
-    if (!reported || !context.mounted) return;
-    _message(context, context.strings.reportSent);
+    await showReportSheet(context, post, repository);
     return;
   }
 
