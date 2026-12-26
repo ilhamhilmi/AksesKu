@@ -11,7 +11,7 @@ import 'package:hci_flutter/widgets/living_blob_hero.dart';
 Future<void> pumpPage(
   WidgetTester tester,
   Widget page, {
-  Size size = const Size(390, 1000),
+  Size size = const Size(390, 1400),
 }) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
@@ -107,6 +107,19 @@ void main() {
     final button = find.widgetWithText(OutlinedButton, 'Lanjut dengan Google');
     expect(button, findsOneWidget);
     await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+
+    expect(find.text('Database belum dikonfigurasi.'), findsOneWidget);
+  });
+
+  testWidgets('halaman Daftar menampilkan tombol Google', (tester) async {
+    await pumpPage(tester, const RegisterPage());
+
+    final button = find.widgetWithText(OutlinedButton, 'Lanjut dengan Google');
+    expect(button, findsOneWidget);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pump();
 
