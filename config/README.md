@@ -58,3 +58,22 @@ supabase functions deploy place-moderation --remote=<project-ref> --use-api --no
 
 Edge Function tetap memvalidasi access token ke Supabase Auth pada setiap
 permintaan. Uji perubahan ini pada project pengembangan sebelum rollout.
+
+## Login Google (OAuth)
+
+Terapkan migrasi `20261226000000_oauth_profile.sql` agar akun OAuth otomatis
+punya profil.
+
+1. Di Google Cloud Console, buat OAuth 2.0 Client ID jenis **Web application**
+   dan tambahkan Authorized redirect URI:
+   `https://<project-ref>.supabase.co/auth/v1/callback`.
+2. Di Supabase Dashboard -> Authentication -> Providers -> Google, aktifkan
+   provider lalu isi Client ID dan Client Secret dari langkah 1.
+3. Di Authentication -> URL Configuration, isi Site URL dan tambahkan Redirect
+   URLs:
+   - `io.supabase.aksesku://login-callback/` (Android/iOS)
+   - origin web yang dipakai, mis. `http://localhost:8080` dan domain produksi.
+
+Skema `io.supabase.aksesku` sudah terdaftar di `AndroidManifest.xml` dan
+`ios/Runner/Info.plist`. Kalau skema diubah, ubah juga `oauthRedirectUrl` di
+`lib/features/auth/google_sign_in_button.dart`.

@@ -99,6 +99,20 @@ void main() {
     expect(find.text('Database belum dikonfigurasi.'), findsNothing);
   });
 
+  testWidgets('tombol Google tampil dan memberi tahu bila Supabase kosong', (
+    tester,
+  ) async {
+    await pumpPage(tester, const LoginPage());
+
+    final button = find.widgetWithText(OutlinedButton, 'Lanjut dengan Google');
+    expect(button, findsOneWidget);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+
+    expect(find.text('Database belum dikonfigurasi.'), findsOneWidget);
+  });
+
   testWidgets('footer Masuk membuka halaman Daftar', (tester) async {
     await pumpPage(tester, const LoginPage());
 

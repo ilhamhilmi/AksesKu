@@ -7,6 +7,7 @@ import '../../design_system/app_tokens.dart';
 import '../../widgets/button_loading_blob.dart';
 import 'auth_scaffold.dart';
 import 'auth_validators.dart';
+import 'google_sign_in_button.dart';
 import 'register_page.dart';
 import '../../l10n/l10n.dart';
 
@@ -149,6 +150,24 @@ class _LoginPageState extends State<LoginPage> {
                     ? ButtonLoadingBlob(label: context.strings.loggingIn)
                     : Text(context.strings.signIn),
               ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    child: Text(
+                      context.strings.or,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  const Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              const GoogleSignInButton(),
             ],
           ),
         ),
