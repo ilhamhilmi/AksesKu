@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:hci_flutter/core/config/app_preferences.dart';
 import 'package:hci_flutter/core/config/browse_location.dart';
+import 'package:hci_flutter/core/location/location_service.dart';
 import 'package:hci_flutter/features/auth/login_page.dart';
 import 'package:hci_flutter/features/onboarding/onboarding_art.dart';
 import 'package:hci_flutter/features/shell/dock_shell.dart';
@@ -26,6 +27,34 @@ class _TestAuth extends Fake implements GoTrueClient {
 class _TestClient extends Fake implements SupabaseClient {
   @override
   final _TestAuth auth = _TestAuth();
+}
+
+class _FakeLocationService implements LocationService {
+  _FakeLocationService(this.access);
+
+  LocationAccess access;
+  int requests = 0;
+  int settingsOpened = 0;
+
+  @override
+  Future<LocationAccess> checkAccess({bool request = false}) async {
+    if (request) requests++;
+    return access;
+  }
+
+  @override
+  Future<void> ensurePermission() async {}
+
+  @override
+  Future<void> openAppSettings() async {
+    settingsOpened++;
+  }
+
+  @override
+  Future<LocationFix> readCurrentPosition() => throw UnimplementedError();
+
+  @override
+  Stream<LocationFix> watchPosition() => const Stream.empty();
 }
 
 Future<void> settle(WidgetTester tester) async {
@@ -252,6 +281,110 @@ void main() {
     await settle(tester);
     expect(preferences.onboardingStep, OnboardingStep.complete);
     expect(find.byType(LoginPage), findsOneWidget);
+  });
+
+  testWidgets('izin lokasi diminta otomatis saat masuk langkah 3', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'onboarding_step': 'appearance'});
+    final store = await SharedPreferences.getInstance();
+    final preferences = AppPreferences(store);
+    addTearDown(preferences.dispose);
+    final location = _FakeLocationService(LocationAccess.granted);
+    final client = _TestClient();
+    addTearDown(client.auth.changes.close);
+
+    await tester.pumpWidget(
+      RangkulApp(
+        client: client,
+        preferences: preferences,
+        locationService: location,
+      ),
+    );
+    await settle(tester);
+    expect(location.requests, 0);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Selanjutnya'));
+    await settle(tester);
+
+    expect(preferences.onboardingStep, OnboardingStep.location);
+    expect(location.requests, 1);
+    expect(
+      find.text(
+        'Akses lokasi ditolak. Izinkan lokasi untuk aplikasi ini, lalu coba lagi.',
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('izin lokasi ditolak menampilkan pesan dan bisa coba lagi', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'onboarding_step': 'location'});
+    final store = await SharedPreferences.getInstance();
+    final preferences = AppPreferences(store);
+    addTearDown(preferences.dispose);
+    final location = _FakeLocationService(LocationAccess.requestable);
+    final client = _TestClient();
+    addTearDown(client.auth.changes.close);
+
+    await tester.pumpWidget(
+      RangkulApp(
+        client: client,
+        preferences: preferences,
+        locationService: location,
+      ),
+    );
+    await settle(tester);
+
+    expect(location.requests, 1);
+    expect(
+      find.text(
+        'Akses lokasi ditolak. Izinkan lokasi untuk aplikasi ini, lalu coba lagi.',
+      ),
+      findsOneWidget,
+    );
+
+    final retry = find.widgetWithText(TextButton, 'Coba lagi');
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
+    await settle(tester);
+    expect(location.requests, 2);
+  });
+
+  testWidgets('izin lokasi ditolak permanen membuka pengaturan', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'onboarding_step': 'location'});
+    final store = await SharedPreferences.getInstance();
+    final preferences = AppPreferences(store);
+    addTearDown(preferences.dispose);
+    final location = _FakeLocationService(LocationAccess.blocked);
+    final client = _TestClient();
+    addTearDown(client.auth.changes.close);
+
+    await tester.pumpWidget(
+      RangkulApp(
+        client: client,
+        preferences: preferences,
+        locationService: location,
+      ),
+    );
+    await settle(tester);
+
+    expect(location.requests, 1);
+    expect(
+      find.text(
+        'Izin lokasi ditolak permanen. Aktifkan lewat Pengaturan aplikasi, lalu coba lagi.',
+      ),
+      findsOneWidget,
+    );
+
+    final openSettings = find.widgetWithText(TextButton, 'Buka pengaturan');
+    await tester.ensureVisible(openSettings);
+    await tester.tap(openSettings);
+    await settle(tester);
+    expect(location.settingsOpened, 1);
   });
 
   testWidgets('pemilih wilayah menyimpan pilihan di tiap tingkat', (

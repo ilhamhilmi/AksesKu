@@ -1,27 +1,156 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_preferences.dart';
+import '../../core/location/location_service.dart';
 import '../../design_system/app_tokens.dart';
 import '../../l10n/l10n.dart';
 import 'browse_location_options.dart';
 import 'onboarding_art.dart';
 
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({super.key});
+  const OnboardingPage({super.key, this.locationService});
+
+  /// Bisa diganti di test.
+  final LocationService? locationService;
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
-class _OnboardingPageState extends State<OnboardingPage> {
+class _LocationPermissionNotice extends StatelessWidget {
+  const _LocationPermissionNotice({
+    required this.access,
+    required this.onRetry,
+    required this.onOpenSettings,
+  });
+
+  final LocationAccess access;
+  final VoidCallback onRetry;
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = context.strings;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final blocked = access == LocationAccess.blocked;
+
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.input),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.location_off_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    blocked
+                        ? strings.locationPermissionPermanent
+                        : strings.locationPermissionDenied,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: blocked ? onOpenSettings : onRetry,
+                child: Text(blocked ? strings.openSettings : strings.retry),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OnboardingPageState extends State<OnboardingPage>
+    with WidgetsBindingObserver {
   late final _pages = PageController(
     initialPage: AppPreferences.of(context)!.onboardingStep.index,
   );
+  late final LocationService _location =
+      widget.locationService ?? const GeolocatorLocationService();
+
+  LocationAccess? _locationAccess;
+  bool _locationRequested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (AppPreferences.of(context)!.onboardingStep ==
+          OnboardingStep.location) {
+        _requestLocationPermission();
+      }
+    });
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pages.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Setelah kembali dari Pengaturan, cek ulang izin yang tadinya ditolak.
+    if (state == AppLifecycleState.resumed &&
+        _locationAccess == LocationAccess.blocked) {
+      _refreshLocationAccess();
+    }
+  }
+
+  Future<void> _requestLocationPermission() async {
+    if (_locationRequested) return;
+    _locationRequested = true;
+    await _updateLocationAccess(request: true);
+  }
+
+  Future<void> _refreshLocationAccess() async {
+    await _updateLocationAccess(request: false);
+  }
+
+  Future<void> _updateLocationAccess({required bool request}) async {
+    try {
+      final access = await _location.checkAccess(request: request);
+      if (!mounted) return;
+      setState(() => _locationAccess = access);
+    } catch (_) {
+      // Platform tanpa dukungan izin lokasi: biarkan pilihan area tetap jalan.
+    }
+  }
+
+  Future<void> _openLocationSettings() async {
+    try {
+      await _location.openAppSettings();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(context.strings.locationPermissionPermanent)),
+        );
+    }
   }
 
   void _goToPage(int page) {
@@ -88,6 +217,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             OnboardingStep.values[page],
                           );
                         }
+                        if (page == OnboardingStep.location.index) {
+                          _requestLocationPermission();
+                        }
                       },
                       itemBuilder: (context, page) => _buildStep(
                         context,
@@ -127,7 +259,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
       _ => (
         strings.onboardingLocation,
         strings.onboardingLocationBody,
-        BrowseLocationOptions(preferences: preferences),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BrowseLocationOptions(preferences: preferences),
+            if (_locationAccess case final access?
+                when access != LocationAccess.granted) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _LocationPermissionNotice(
+                access: access,
+                onRetry: () => _updateLocationAccess(request: true),
+                onOpenSettings: _openLocationSettings,
+              ),
+            ],
+          ],
+        ),
       ),
     };
     return LayoutBuilder(

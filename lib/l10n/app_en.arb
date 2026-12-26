@@ -12,7 +12,7 @@
   "onboardingContinueToSignIn": "Start now",
   "onboardingProgress": "Step {step} of 3",
   "onboardingNearby": "Near me",
-  "onboardingNearbyHint": "You can enable location access after signing in.",
+  "onboardingNearbyHint": "Use your location to explore places around you.",
   "onboardingChooseArea": "Choose an area",
   "onboardingEverywhere": "All locations",
   "onboardingAreaHint": "Start with a region, then choose a province, city, or regency to narrow it down.",

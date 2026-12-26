@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/app_preferences.dart';
 import 'core/config/env.dart';
 import 'core/data/place_repository.dart';
+import 'core/location/location_service.dart';
 import 'design_system/app_theme.dart';
 import 'features/auth/auth_gate.dart';
 import 'features/onboarding/onboarding_page.dart';
@@ -45,11 +46,13 @@ class RangkulApp extends StatefulWidget {
     this.placeRepository,
     this.client,
     this.preferences,
+    this.locationService,
   });
 
   final PlaceRepository? placeRepository;
   final SupabaseClient? client;
   final AppPreferences? preferences;
+  final LocationService? locationService;
 
   @override
   State<RangkulApp> createState() => _RangkulAppState();
@@ -86,7 +89,7 @@ class _RangkulAppState extends State<RangkulApp> {
                     placeRepository: widget.placeRepository,
                     client: widget.client,
                   )
-                : const OnboardingPage(),
+                : OnboardingPage(locationService: widget.locationService),
           );
         },
       ),
