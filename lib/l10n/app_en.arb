@@ -374,5 +374,9 @@
   "usernameRequired": "Enter a username.",
   "invalidUsername": "Use 3–30 lowercase letters, numbers, or underscores. Periods can only go between those characters.",
   "leaveDraft": "Discard",
-  "browseLocation": "Browse area"
+  "browseLocation": "Browse area",
+  "changeBrowseLocation": "Change explore area",
+  "browseLocationUnavailable": "Your location isn't available yet. Allow location access or choose another area to see posts.",
+  "noPostsNearby": "No posts within {radius} km of you yet.",
+  "noPostsInArea": "No posts in {area} yet."
 }

@@ -10,6 +10,12 @@ abstract final class Env {
     'SUPABASE_ANON_KEY',
   );
 
+  /// Web OAuth Client ID dari Google Cloud, dipakai sebagai serverClientId
+  /// agar login Google native Android menerbitkan ID token untuk Supabase.
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+  );
+
   static bool get hasSupabaseConfig =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 }

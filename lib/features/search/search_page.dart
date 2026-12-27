@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_preferences.dart';
+import '../../core/config/browse_location.dart';
 import '../../core/data/place_repository.dart';
+import '../../core/location/browse_feed_filter.dart';
+import '../../core/location/location_service.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/facility.dart';
@@ -15,6 +19,7 @@ import '../../widgets/post_menu.dart';
 import '../../widgets/skeleton.dart';
 import '../detail/place_detail_page.dart';
 import '../navigation/open_navigation.dart';
+import '../onboarding/browse_location_sheet.dart';
 import '../profile/profile_page.dart';
 import '../../l10n/l10n.dart';
 
@@ -26,9 +31,12 @@ const _debounceDelay = Duration(milliseconds: 300);
 
 /// Halaman pencarian tempat: pencarian langsung, filter, dan hasil dari Supabase.
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key, this.repository});
+  const SearchPage({super.key, this.repository, this.locationService});
 
   final PlaceRepository? repository;
+
+  /// Bisa diganti di test.
+  final LocationService? locationService;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -53,11 +61,40 @@ class _SearchPageState extends State<SearchPage> {
   PostSort _sort = PostSort.newest;
   String? _error;
   bool _loading = false;
+  bool _locationUnavailable = false;
+  BrowseLocation _browseLocation = const BrowseLocation.everywhere();
+  BrowseFeedFilter _searchFilter = const BrowseFeedFilter();
+  bool _browseLocationReady = false;
+  late final LocationService _locationService =
+      widget.locationService ?? const GeolocatorLocationService();
 
   @override
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocusChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final location =
+        AppPreferences.of(context)?.browseLocation ??
+        const BrowseLocation.everywhere();
+    if (_browseLocationReady && location == _browseLocation) return;
+    final first = !_browseLocationReady;
+    _browseLocationReady = true;
+    _browseLocation = location;
+    if (first) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _browseLocation != location) return;
+      if (!_hasFilter) return;
+      setState(() {
+        _results = null;
+        _users = [];
+        _locationUnavailable = false;
+      });
+      _runSearch();
+    });
   }
 
   @override
@@ -188,6 +225,8 @@ class _SearchPageState extends State<SearchPage> {
       _users = [];
       _error = null;
       _loading = false;
+      _locationUnavailable = false;
+      _searchFilter = const BrowseFeedFilter();
     });
   }
 
@@ -199,6 +238,8 @@ class _SearchPageState extends State<SearchPage> {
         _results = null;
         _error = null;
         _loading = false;
+        _locationUnavailable = false;
+        _searchFilter = const BrowseFeedFilter();
       });
       return;
     }
@@ -213,30 +254,58 @@ class _SearchPageState extends State<SearchPage> {
       return;
     }
 
+    final people = _people;
     setState(() {
       _loading = true;
       _error = null;
     });
 
-    try {
-      if (_people) {
-        final users = await repository.searchProfiles(query);
-        if (!mounted || requestId != _requestId) return;
+    if (!people) {
+      final filter = await resolveBrowseFeedFilter(
+        _browseLocation,
+        _locationService,
+      );
+      if (!mounted || requestId != _requestId) return;
+      if (filter == null) {
         setState(() {
-          _users = users;
+          _results = const [];
+          _searchFilter = const BrowseFeedFilter();
+          _locationUnavailable = true;
+          _error = null;
           _loading = false;
         });
         return;
       }
+      _searchFilter = filter;
+    }
+
+    try {
+      if (people) {
+        final users = await repository.searchProfiles(query);
+        if (!mounted || requestId != _requestId) return;
+        setState(() {
+          _users = users;
+          _locationUnavailable = false;
+          _searchFilter = const BrowseFeedFilter();
+          _loading = false;
+        });
+        return;
+      }
+      final filter = _searchFilter;
       final posts = await repository.fetchFeed(
         categories: _selectedCategories,
         facilities: _selectedFacilities,
         query: query.isEmpty ? null : query,
         sort: _sort,
+        latitude: filter.latitude,
+        longitude: filter.longitude,
+        radiusKm: filter.radiusKm,
+        areaCode: filter.areaCode,
       );
       if (!mounted || requestId != _requestId) return;
       setState(() {
         _results = posts;
+        _locationUnavailable = false;
         _loading = false;
       });
       await _syncLikedIds(posts);
@@ -725,16 +794,39 @@ class _SearchPageState extends State<SearchPage> {
               onTap: profileLink(context, widget.repository, user.id),
             )
         else if (_people || _results == null || _results!.isEmpty)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: Column(
-              children: [
-                const LivingBlob(state: LivingBlobState.notFound),
-                const SizedBox(height: AppSpacing.sm),
-                Text(context.strings.noResults, textAlign: TextAlign.center),
-              ],
-            ),
-          )
+          if (!_people &&
+              _results != null &&
+              _results!.isEmpty &&
+              (_locationUnavailable || _searchFilter.isFiltered))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: BrowseLocationEmptyState(
+                icon: _locationUnavailable
+                    ? Icons.location_off_rounded
+                    : Icons.location_searching_rounded,
+                message: _locationUnavailable
+                    ? context.strings.browseLocationUnavailable
+                    : _searchFilter.radiusKm != null
+                    ? context.strings.noPostsNearby(
+                        _browseLocation.radiusKm ??
+                            _searchFilter.radiusKm!.round(),
+                      )
+                    : context.strings.noPostsInArea(
+                        _browseLocation.areaName ?? _searchFilter.areaCode!,
+                      ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: Column(
+                children: [
+                  const LivingBlob(state: LivingBlobState.notFound),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(context.strings.noResults, textAlign: TextAlign.center),
+                ],
+              ),
+            )
         else
           for (final post in _results!) ...[
             PostCard(

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/place_repository.dart';
+import '../../core/location/location_service.dart';
 import '../../design_system/app_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../create/create_page.dart';
@@ -20,9 +21,10 @@ class _DockItem {
 ///
 /// Tab yang belum punya halaman masih berupa canvas kosong.
 class DockShell extends StatefulWidget {
-  const DockShell({super.key, this.placeRepository});
+  const DockShell({super.key, this.placeRepository, this.locationService});
 
   final PlaceRepository? placeRepository;
+  final LocationService? locationService;
 
   @override
   State<DockShell> createState() => _DockShellState();
@@ -79,8 +81,12 @@ class _DockShellState extends State<DockShell> {
     0 => HomePage(
       repository: widget.placeRepository,
       refreshToken: _feedVersion,
+      locationService: widget.locationService,
     ),
-    1 => SearchPage(repository: widget.placeRepository),
+    1 => SearchPage(
+      repository: widget.placeRepository,
+      locationService: widget.locationService,
+    ),
     2 => CreatePage(
       active: _selectedIndex == 2,
       repository: widget.placeRepository,

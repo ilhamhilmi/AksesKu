@@ -11,6 +11,9 @@ Salin `dev.example.json` menjadi `dev.json`, lalu isi:
 
 - `SUPABASE_URL` — Project URL dari Supabase Dashboard → Project Settings → API.
 - `SUPABASE_ANON_KEY` — anon/public key dari halaman yang sama.
+- `GOOGLE_WEB_CLIENT_ID` — OAuth 2.0 Client ID jenis **Web application** dari
+  Google Cloud. Dipakai sebagai `serverClientId` login Google native Android
+  (jangan isi Android Client ID di sini).
 
 Jalankan aplikasi dengan file tersebut:
 

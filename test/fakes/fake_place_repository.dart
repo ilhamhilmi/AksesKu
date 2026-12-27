@@ -115,6 +115,11 @@ class FakePlaceRepository implements PlaceRepository {
   PostSort? lastSort;
   Set<PlaceCategory>? lastCategories;
   Set<Facility>? lastFacilities;
+  double? lastLatitude;
+  double? lastLongitude;
+  double? lastRadiusKm;
+  String? lastAreaCode;
+  int fetchCalls = 0;
 
   @override
   AuthUser? get currentUser => signedIn ? authUser : null;
@@ -128,10 +133,19 @@ class FakePlaceRepository implements PlaceRepository {
     int limit = 20,
     int offset = 0,
     String? userId,
+    double? latitude,
+    double? longitude,
+    double? radiusKm,
+    String? areaCode,
   }) async {
+    fetchCalls++;
     lastSort = sort;
     lastCategories = categories;
     lastFacilities = facilities;
+    lastLatitude = latitude;
+    lastLongitude = longitude;
+    lastRadiusKm = radiusKm;
+    lastAreaCode = areaCode;
     if (userId == null) return posts;
     return [
       for (final post in posts)

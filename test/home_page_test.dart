@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:hci_flutter/core/config/app_preferences.dart';
+import 'package:hci_flutter/core/config/browse_location.dart';
 import 'package:hci_flutter/core/data/place_repository.dart';
+import 'package:hci_flutter/core/location/location_service.dart';
 import 'package:hci_flutter/design_system/app_theme.dart';
 import 'package:hci_flutter/features/help/help_center_page.dart';
 import 'package:hci_flutter/features/home/home_page.dart';
@@ -15,6 +18,7 @@ import 'package:hci_flutter/models/post.dart';
 import 'package:hci_flutter/widgets/post_card.dart';
 import 'package:hci_flutter/widgets/skeleton.dart';
 
+import 'fakes/fake_location_service.dart';
 import 'fakes/fake_place_repository.dart';
 
 class _PendingFeed extends FakePlaceRepository {
@@ -30,6 +34,10 @@ class _PendingFeed extends FakePlaceRepository {
     int limit = 20,
     int offset = 0,
     String? userId,
+    double? latitude,
+    double? longitude,
+    double? radiusKm,
+    String? areaCode,
   }) {
     requests++;
     return response.future;
@@ -39,20 +47,26 @@ class _PendingFeed extends FakePlaceRepository {
 Future<void> pumpHome(
   WidgetTester tester, {
   FakePlaceRepository? repository,
+  AppPreferences? preferences,
+  LocationService? locationService,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.light,
-      home: Scaffold(
-        body: HomePage(
-          repository: repository ?? FakePlaceRepository(posts: [samplePost]),
-        ),
+  final app = MaterialApp(
+    theme: AppTheme.light,
+    home: Scaffold(
+      body: HomePage(
+        repository: repository ?? FakePlaceRepository(posts: [samplePost]),
+        locationService: locationService,
       ),
     ),
+  );
+  await tester.pumpWidget(
+    preferences == null
+        ? app
+        : AppPreferencesScope(preferences: preferences, child: app),
   );
   await tester.pumpAndSettle();
 }
@@ -270,5 +284,79 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
+  });
+
+  testWidgets('mode sekitar mengirim lokasi dan radius ke repository', (
+    tester,
+  ) async {
+    final preferences = AppPreferences();
+    addTearDown(preferences.dispose);
+    await preferences.setBrowseLocation(const BrowseLocation.nearby(10));
+    final repository = FakePlaceRepository(posts: [samplePost]);
+
+    await pumpHome(
+      tester,
+      repository: repository,
+      preferences: preferences,
+      locationService: FakeLocationService(),
+    );
+
+    expect(repository.lastLatitude, -6.2);
+    expect(repository.lastLongitude, 106.9);
+    expect(repository.lastRadiusKm, 10);
+    expect(repository.lastAreaCode, isNull);
+    expect(find.text('Taman Suropati'), findsOneWidget);
+  });
+
+  testWidgets('mode sekitar tanpa izin menampilkan empty state dan CTA', (
+    tester,
+  ) async {
+    final preferences = AppPreferences();
+    addTearDown(preferences.dispose);
+    await preferences.setBrowseLocation(const BrowseLocation.nearby(25));
+    final repository = FakePlaceRepository(posts: [samplePost]);
+
+    await pumpHome(
+      tester,
+      repository: repository,
+      preferences: preferences,
+      locationService: FakeLocationService(access: LocationAccess.requestable),
+    );
+
+    expect(repository.fetchCalls, 0);
+    expect(find.text('Taman Suropati'), findsNothing);
+    expect(
+      find.text(
+        'Lokasi kamu belum bisa diakses. Izinkan akses lokasi atau pilih area '
+        'lain untuk melihat postingan.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('browse-location-cta')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Semua lokasi'));
+    await tester.pumpAndSettle();
+
+    expect(preferences.browseLocation, const BrowseLocation.everywhere());
+    expect(repository.fetchCalls, 1);
+    expect(repository.lastLatitude, isNull);
+    expect(repository.lastRadiusKm, isNull);
+  });
+
+  testWidgets('area kosong menampilkan pesan area dan CTA', (tester) async {
+    final preferences = AppPreferences();
+    addTearDown(preferences.dispose);
+    await preferences.setBrowseLocation(
+      const BrowseLocation.area(code: '51.71', name: 'Kota Denpasar'),
+    );
+    final repository = FakePlaceRepository(posts: const []);
+
+    await pumpHome(tester, repository: repository, preferences: preferences);
+
+    expect(repository.lastAreaCode, '51.71');
+    expect(repository.lastRadiusKm, isNull);
+    expect(find.text('Belum ada postingan di Kota Denpasar.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('browse-location-cta')), findsOneWidget);
   });
 }

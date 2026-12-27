@@ -159,6 +159,10 @@ abstract interface class PlaceRepository {
     int limit,
     int offset,
     String? userId,
+    double? latitude,
+    double? longitude,
+    double? radiusKm,
+    String? areaCode,
   });
 
   Future<List<String>> fetchPhotoUrls(String placeId);
@@ -570,21 +574,57 @@ class SupabasePlaceRepository implements PlaceRepository {
     int limit = 20,
     int offset = 0,
     String? userId,
+    double? latitude,
+    double? longitude,
+    double? radiusKm,
+    String? areaCode,
   }) async {
     try {
+      // shortcut: enum SHOPPING belum ada di database, tambahkan saat fase tulis.
+      final dbCategories = {
+        for (final category in categories)
+          if (category != PlaceCategory.pusatPerbelanjaan)
+            _categoryToDb(category),
+      };
+      if (categories.isNotEmpty && dbCategories.isEmpty) return const [];
+
+      final keyword = _safeKeyword(query);
+      if (radiusKm != null || areaCode != null) {
+        final rows = await _client.rpc<List<dynamic>>(
+          'browse_place_feed',
+          params: {
+            'p_categories': categories.isEmpty ? null : dbCategories.toList(),
+            'p_facilities': facilities.isEmpty
+                ? null
+                : [for (final facility in facilities) _facilityToDb(facility)],
+            'p_query': keyword,
+            'p_sort': switch (sort) {
+              PostSort.newest => 'newest',
+              PostSort.oldest => 'oldest',
+              PostSort.mostHelpful => 'mostHelpful',
+            },
+            'p_limit': limit,
+            'p_offset': offset,
+            'p_user_id': userId,
+            'p_lat': latitude,
+            'p_lng': longitude,
+            'p_radius_km': radiusKm,
+            'p_area_code': areaCode,
+          },
+        );
+        final posts = rows
+            .cast<Map<String, dynamic>>()
+            .map(postFromFeedJson)
+            .toList();
+        return await _withPosterLikes(posts);
+      }
+
       var request = _client.from('place_feed').select();
 
       if (userId != null) request = request.eq('created_by', userId);
 
-      if (categories.isNotEmpty) {
-        // shortcut: enum SHOPPING belum ada di database, tambahkan saat fase tulis.
-        final values = {
-          for (final category in categories)
-            if (category != PlaceCategory.pusatPerbelanjaan)
-              _categoryToDb(category),
-        };
-        if (values.isEmpty) return const [];
-        request = request.inFilter('category', values.toList());
+      if (dbCategories.isNotEmpty) {
+        request = request.inFilter('category', dbCategories.toList());
       }
 
       // OR antar fasilitas: tampilkan tempat yang punya salah satu fasilitas.
@@ -594,7 +634,6 @@ class SupabasePlaceRepository implements PlaceRepository {
         ]);
       }
 
-      final keyword = _safeKeyword(query);
       if (keyword != null) {
         request = request.or(
           'name.ilike.%$keyword%,description.ilike.%$keyword%',

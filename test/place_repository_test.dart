@@ -111,4 +111,73 @@ void main() {
     expect(post.likeCount, 12);
     expect(post.coverImageUrl, '');
   });
+
+  test('filter lokasi dan area memakai RPC browse_place_feed', () async {
+    final bodies = <Map<String, dynamic>>[];
+    final client = SupabaseClient(
+      'https://example.supabase.co',
+      'test-key',
+      httpClient: MockClient((request) async {
+        expect(request.url.path, endsWith('/rpc/browse_place_feed'));
+        bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 'place-1',
+              'name': 'Taman',
+              'description': 'Cerita tempat.',
+              'category': 'WISATA',
+              'poster_name': 'Dinda',
+              'poster_avatar_url': null,
+              'cover_url': null,
+              'like_count': 3,
+              'facilities': ['ramp'],
+              'created_at': '2026-11-02T00:00:00Z',
+              'latitude': -6.2,
+              'longitude': 106.9,
+              'created_by': null,
+            },
+          ]),
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    addTearDown(client.dispose);
+    final repository = SupabasePlaceRepository(client);
+
+    final nearby = await repository.fetchFeed(
+      categories: {PlaceCategory.wisata},
+      facilities: {Facility.ramp},
+      query: 'taman',
+      sort: PostSort.mostHelpful,
+      limit: 10,
+      offset: 5,
+      latitude: -6.2,
+      longitude: 106.9,
+      radiusKm: 25,
+    );
+    final area = await repository.fetchFeed(limit: 20, areaCode: '31.71');
+
+    expect(nearby.single.placeName, 'Taman');
+    expect(area.single.placeName, 'Taman');
+    expect(bodies[0], {
+      'p_categories': ['WISATA'],
+      'p_facilities': ['ramp'],
+      'p_query': 'taman',
+      'p_sort': 'mostHelpful',
+      'p_limit': 10,
+      'p_offset': 5,
+      'p_user_id': null,
+      'p_lat': -6.2,
+      'p_lng': 106.9,
+      'p_radius_km': 25,
+      'p_area_code': null,
+    });
+    expect(bodies[1]['p_area_code'], '31.71');
+    expect(bodies[1]['p_radius_km'], isNull);
+    expect(bodies[1]['p_lat'], isNull);
+    expect(bodies[1]['p_categories'], isNull);
+  });
 }

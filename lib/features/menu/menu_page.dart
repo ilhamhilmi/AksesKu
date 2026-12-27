@@ -10,7 +10,7 @@ import '../../widgets/level_badge.dart';
 import '../activity/activity_page.dart';
 import '../help/help_center_page.dart';
 import '../notifications/notifications_page.dart';
-import '../onboarding/browse_location_options.dart';
+import '../onboarding/browse_location_sheet.dart';
 import 'badge_guide_page.dart';
 
 /// Menu hamburger dari halaman profil.
@@ -136,7 +136,7 @@ class MenuPage extends StatelessWidget {
                 : _browseLocationLabel(context, preferences.browseLocation),
             onTap: () {
               if (preferences != null) {
-                _browseLocationSheet(context, preferences);
+                showBrowseLocationSheet(context, preferences);
               }
             },
           ),
@@ -212,38 +212,6 @@ class MenuPage extends StatelessWidget {
       BrowseLocationScope.area => location.areaName!,
       BrowseLocationScope.everywhere => strings.onboardingEverywhere,
     };
-  }
-
-  Future<void> _browseLocationSheet(
-    BuildContext context,
-    AppPreferences preferences,
-  ) {
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.page,
-            0,
-            AppSpacing.page,
-            AppSpacing.lg,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                context.strings.browseLocation,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              BrowseLocationOptions(preferences: preferences),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Future<void> _languageSheet(

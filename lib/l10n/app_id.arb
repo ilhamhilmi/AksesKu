@@ -572,5 +572,23 @@
   "usernameRequired": "Masukkan username.",
   "invalidUsername": "Gunakan 3–30 huruf kecil, angka, atau _. Titik hanya boleh di antara karakter tersebut.",
   "leaveDraft": "Buang",
-  "browseLocation": "Area jelajah"
+  "browseLocation": "Area jelajah",
+  "changeBrowseLocation": "Ubah area jelajah",
+  "browseLocationUnavailable": "Lokasi kamu belum bisa diakses. Izinkan akses lokasi atau pilih area lain untuk melihat postingan.",
+  "noPostsNearby": "Belum ada postingan dalam {radius} km dari lokasimu.",
+  "@noPostsNearby": {
+    "placeholders": {
+      "radius": {
+        "type": "int"
+      }
+    }
+  },
+  "noPostsInArea": "Belum ada postingan di {area}.",
+  "@noPostsInArea": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  }
 }

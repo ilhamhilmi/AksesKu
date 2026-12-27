@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_preferences.dart';
+import '../../core/config/browse_location.dart';
 import '../../core/data/place_repository.dart';
+import '../../core/location/browse_feed_filter.dart';
+import '../../core/location/location_service.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_tokens.dart';
 import '../../models/post.dart';
@@ -15,16 +19,25 @@ import '../help/help_center_page.dart';
 import '../navigation/open_navigation.dart';
 import '../profile/profile_page.dart';
 import '../notifications/notifications_page.dart';
+import '../onboarding/browse_location_sheet.dart';
 import '../../l10n/l10n.dart';
 
 /// Beranda: timeline postingan orang lain dari Supabase.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.repository, this.refreshToken = 0});
+  const HomePage({
+    super.key,
+    this.repository,
+    this.refreshToken = 0,
+    this.locationService,
+  });
 
   final PlaceRepository? repository;
 
   /// Berubah saat ada postingan baru; memicu muat ulang feed.
   final int refreshToken;
+
+  /// Bisa diganti di test.
+  final LocationService? locationService;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -42,18 +55,54 @@ class _HomePageState extends State<HomePage> {
   bool _loadingMore = false;
   bool _hasMore = true;
   String? _error;
+  bool _locationUnavailable = false;
   int _unreadNotifications = 0;
+  int _feedRequestId = 0;
   StreamSubscription<void>? _notificationSub;
+  BrowseLocation _browseLocation = const BrowseLocation.everywhere();
+  BrowseFeedFilter _feedFilter = const BrowseFeedFilter();
+  bool _browseLocationReady = false;
+  late final LocationService _locationService =
+      widget.locationService ?? const GeolocatorLocationService();
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    _loadFirstPage();
     _loadUnread();
     _notificationSub = widget.repository?.watchNotifications().listen(
       (_) => _loadUnread(),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final location =
+        AppPreferences.of(context)?.browseLocation ??
+        const BrowseLocation.everywhere();
+    if (_browseLocationReady && location == _browseLocation) return;
+    final first = !_browseLocationReady;
+    _browseLocationReady = true;
+    _browseLocation = location;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _browseLocation != location) return;
+      if (!first) {
+        _feedRequestId++;
+        setState(() {
+          _posts.clear();
+          _likedIds.clear();
+          _hasMore = true;
+          _error = null;
+          _locationUnavailable = false;
+          _loading = true;
+          _loadingMore = false;
+        });
+        _loadFirstPage(showLoading: false);
+      } else {
+        _loadFirstPage();
+      }
+    });
   }
 
   @override
@@ -73,6 +122,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadFirstPage({bool showLoading = true}) async {
+    final requestId = ++_feedRequestId;
     final repository = widget.repository;
     if (repository == null) {
       setState(() {
@@ -83,10 +133,37 @@ class _HomePageState extends State<HomePage> {
     }
 
     if (showLoading) setState(() => _loading = true);
-    try {
-      final posts = await repository.fetchFeed(limit: _pageSize);
-      if (!mounted) return;
+    final filter = await resolveBrowseFeedFilter(
+      _browseLocation,
+      _locationService,
+    );
+    if (!mounted || requestId != _feedRequestId) return;
+    if (filter == null) {
       setState(() {
+        _feedFilter = const BrowseFeedFilter();
+        _locationUnavailable = true;
+        _posts.clear();
+        _likedIds.clear();
+        _hasMore = false;
+        _error = null;
+        _loading = false;
+        _loadingMore = false;
+      });
+      return;
+    }
+
+    try {
+      final posts = await repository.fetchFeed(
+        limit: _pageSize,
+        latitude: filter.latitude,
+        longitude: filter.longitude,
+        radiusKm: filter.radiusKm,
+        areaCode: filter.areaCode,
+      );
+      if (!mounted || requestId != _feedRequestId) return;
+      setState(() {
+        _feedFilter = filter;
+        _locationUnavailable = false;
         _posts
           ..clear()
           ..addAll(posts);
@@ -96,7 +173,7 @@ class _HomePageState extends State<HomePage> {
       });
       await _syncLikedIds(posts, replace: true);
     } on PlaceDataException catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _feedRequestId) return;
       setState(() => _loading = false);
       if (_posts.isEmpty) {
         setState(() => _error = error.message);
@@ -143,13 +220,19 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
+    final requestId = _feedRequestId;
+    final filter = _feedFilter;
     setState(() => _loadingMore = true);
     try {
       final posts = await repository.fetchFeed(
         limit: _pageSize,
         offset: _posts.length,
+        latitude: filter.latitude,
+        longitude: filter.longitude,
+        radiusKm: filter.radiusKm,
+        areaCode: filter.areaCode,
       );
-      if (!mounted) return;
+      if (!mounted || requestId != _feedRequestId) return;
       setState(() {
         _posts.addAll(posts);
         _hasMore = posts.length == _pageSize;
@@ -157,7 +240,7 @@ class _HomePageState extends State<HomePage> {
       });
       await _syncLikedIds(posts);
     } on PlaceDataException catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestId != _feedRequestId) return;
       setState(() => _loadingMore = false);
       _showMessage(context.localizeMessage(error.message));
     }
@@ -322,6 +405,12 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildFeed(double bottomInset) {
     if (_posts.isEmpty) {
+      final strings = context.strings;
+      final showBrowseEmpty =
+          _error == null && (_locationUnavailable || _feedFilter.isFiltered);
+      final nearbyRadius =
+          _browseLocation.radiusKm ?? _feedFilter.radiusKm?.round() ?? 0;
+      final areaName = _browseLocation.areaName ?? _feedFilter.areaCode ?? '';
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
@@ -330,32 +419,45 @@ class _HomePageState extends State<HomePage> {
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.xxl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      _error == null
-                          ? Icons.inbox_outlined
-                          : Icons.cloud_off_rounded,
-                      size: 44,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      _error == null
-                          ? context.strings.noPosts
-                          : context.localizeMessage(_error!),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      TextButton(
-                        onPressed: _loadFirstPage,
-                        child: Text(context.strings.retry),
+                child: showBrowseEmpty
+                    ? BrowseLocationEmptyState(
+                        icon: _locationUnavailable
+                            ? Icons.location_off_rounded
+                            : Icons.location_searching_rounded,
+                        message: _locationUnavailable
+                            ? strings.browseLocationUnavailable
+                            : _feedFilter.radiusKm != null
+                            ? strings.noPostsNearby(nearbyRadius)
+                            : strings.noPostsInArea(areaName),
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _error == null
+                                ? Icons.inbox_outlined
+                                : Icons.cloud_off_rounded,
+                            size: 44,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            _error == null
+                                ? strings.noPosts
+                                : context.localizeMessage(_error!),
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            TextButton(
+                              onPressed: _loadFirstPage,
+                              child: Text(strings.retry),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ],
-                ),
               ),
             ),
           ),

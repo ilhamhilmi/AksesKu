@@ -45,4 +45,15 @@ class BrowseLocation {
     BrowseLocationScope.nearby => ['nearby', radiusKm.toString()],
     BrowseLocationScope.area => ['area', areaCode!, areaName!],
   };
+
+  @override
+  bool operator ==(Object other) =>
+      other is BrowseLocation &&
+      other.scope == scope &&
+      other.radiusKm == radiusKm &&
+      other.areaCode == areaCode &&
+      other.areaName == areaName;
+
+  @override
+  int get hashCode => Object.hash(scope, radiusKm, areaCode, areaName);
 }

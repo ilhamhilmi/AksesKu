@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/app_preferences.dart';
 import '../../core/data/place_repository.dart';
+import '../../core/location/location_service.dart';
 import '../../design_system/app_tokens.dart';
 import '../shell/dock_shell.dart';
 import 'login_page.dart';
@@ -10,10 +11,16 @@ import '../../l10n/l10n.dart';
 
 /// Aplikasi hanya bisa dipakai setelah masuk.
 class AuthGate extends StatelessWidget {
-  const AuthGate({super.key, this.placeRepository, this.client});
+  const AuthGate({
+    super.key,
+    this.placeRepository,
+    this.client,
+    this.locationService,
+  });
 
   final PlaceRepository? placeRepository;
   final SupabaseClient? client;
+  final LocationService? locationService;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +39,10 @@ class AuthGate extends StatelessWidget {
                 : () => preferences.setOnboardingStep(OnboardingStep.welcome),
           );
         }
-        return DockShell(placeRepository: placeRepository);
+        return DockShell(
+          placeRepository: placeRepository,
+          locationService: locationService,
+        );
       },
     );
   }

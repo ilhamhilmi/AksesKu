@@ -88,6 +88,7 @@ class _RangkulAppState extends State<RangkulApp> {
                 ? AuthGate(
                     placeRepository: widget.placeRepository,
                     client: widget.client,
+                    locationService: widget.locationService,
                   )
                 : OnboardingPage(locationService: widget.locationService),
           );
