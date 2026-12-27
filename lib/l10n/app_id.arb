@@ -25,6 +25,8 @@
   "onboardingAreaHint": "Mulai dari wilayah besar, lalu pilih provinsi atau kota/kabupaten kalau mau lebih spesifik.",
   "onboardingUseArea": "Pakai wilayah ini",
   "onboardingAreasUnavailable": "Daftar wilayah belum bisa dibuka.",
+  "onboardingSearchArea": "Cari wilayah...",
+  "onboardingAreaNotFound": "Wilayah tidak ditemukan.",
   "activity": "Aktivitas",
   "liked": "Disukai",
   "comments": "Komentar",

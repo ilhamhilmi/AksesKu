@@ -29,7 +29,10 @@ Future<void> showBrowseLocationSheet(
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: AppSpacing.md),
-            BrowseLocationOptions(preferences: preferences),
+            BrowseLocationOptions(
+              preferences: preferences,
+              closeAfterAreaPick: true,
+            ),
           ],
         ),
       ),

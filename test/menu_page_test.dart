@@ -201,6 +201,30 @@ void main() {
     expect(chip.checkmarkColor, scheme.onPrimary);
   });
 
+  testWidgets('pakai wilayah ini menutup sheet area jelajah', (tester) async {
+    final store = await SharedPreferences.getInstance();
+    final preferences = AppPreferences(store);
+    addTearDown(preferences.dispose);
+    await pumpMenu(tester, FakePlaceRepository(), preferences: preferences);
+
+    await tester.tap(find.text('Area jelajah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pilih wilayah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'DKI Jakarta'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(ListTile, 'Kota Administrasi Jakarta Selatan'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pakai wilayah ini'));
+    await tester.pumpAndSettle();
+
+    expect(preferences.browseLocation.areaCode, '31.74');
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Sekitar saya'), findsNothing);
+  });
+
   testWidgets('bahasa membuka sheet pilihan', (tester) async {
     await pumpMenu(tester, FakePlaceRepository());
 

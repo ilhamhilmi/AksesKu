@@ -18,6 +18,8 @@
   "onboardingAreaHint": "Start with a region, then choose a province, city, or regency to narrow it down.",
   "onboardingUseArea": "Use this area",
   "onboardingAreasUnavailable": "The area list couldn't be opened.",
+  "onboardingSearchArea": "Search area...",
+  "onboardingAreaNotFound": "No area found.",
   "activity": "Activity",
   "liked": "Liked",
   "comments": "Comments",

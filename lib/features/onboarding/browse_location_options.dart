@@ -8,9 +8,16 @@ import 'area_picker.dart';
 
 /// Pilihan area jelajah, dipakai di onboarding dan pengaturan.
 class BrowseLocationOptions extends StatelessWidget {
-  const BrowseLocationOptions({super.key, required this.preferences});
+  const BrowseLocationOptions({
+    super.key,
+    required this.preferences,
+    this.closeAfterAreaPick = false,
+  });
 
   final AppPreferences preferences;
+
+  /// Tutup sheet pemanggil setelah wilayah dipilih.
+  final bool closeAfterAreaPick;
 
   @override
   Widget build(BuildContext context) {
@@ -40,8 +47,10 @@ class BrowseLocationOptions extends StatelessWidget {
             location.areaName,
             () async {
               final area = await pickBrowseArea(context);
-              if (context.mounted && area != null) {
-                await preferences.setBrowseLocation(area);
+              if (!context.mounted || area == null) return;
+              await preferences.setBrowseLocation(area);
+              if (closeAfterAreaPick && context.mounted) {
+                Navigator.of(context).maybePop();
               }
             },
           ),

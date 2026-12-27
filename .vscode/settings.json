@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "/home/ilhamhilmi/Documents/Projects/AksesKu/linux"
+    "cmake.sourceDirectory": "/home/ilhamhilmi/Documents/Projects/AksesKu/linux",
+    "cmake.ignoreCMakeListsMissing": true
 }

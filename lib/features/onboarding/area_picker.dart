@@ -37,23 +37,85 @@ class _AreaPicker extends StatefulWidget {
   State<_AreaPicker> createState() => _AreaPickerState();
 }
 
+List<_Area>? _areaCatalog;
+
+Future<List<_Area>> _loadAreaCatalog() async {
+  final cached = _areaCatalog;
+  if (cached != null) return cached;
+  final areas = await _loadAreas();
+  return _areaCatalog = areas;
+}
+
+Future<List<_Area>> _loadAreas() async {
+  final data = await rootBundle.loadString(
+    'assets/onboarding/indonesia_areas.json',
+  );
+  final catalog = jsonDecode(data) as Map<String, dynamic>;
+  final areas = [
+    for (final area in catalog['areas'] as List<dynamic>)
+      _Area.fromJson(area as Map<String, dynamic>),
+  ];
+  // DI Yogyakarta & DKI Jakarta ditampilkan sejajar pulau lain, bukan di
+  // bawah Jawa.
+  final jawaIndex = areas.indexWhere((area) => area.id == 'jawa');
+  if (jawaIndex != -1) {
+    final jawa = areas[jawaIndex];
+    final special = jawa.children
+        .where((area) => area.id == '31' || area.id == '34')
+        .toList();
+    jawa.children.removeWhere((area) => area.id == '31' || area.id == '34');
+    areas.insertAll(jawaIndex + 1, special);
+  }
+  return areas;
+}
+
 class _AreaPickerState extends State<_AreaPicker> {
   final _path = <_Area>[];
-  late final _areas = _loadAreas();
+  final _searchController = TextEditingController();
+  String _query = '';
+  late final _areas = _loadAreaCatalog();
 
-  Future<List<_Area>> _loadAreas() async {
-    final data = await rootBundle.loadString(
-      'assets/onboarding/indonesia_areas.json',
-    );
-    final catalog = jsonDecode(data) as Map<String, dynamic>;
-    return [
-      for (final area in catalog['areas'] as List<dynamic>)
-        _Area.fromJson(area as Map<String, dynamic>),
-    ];
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<({_Area area, List<_Area> path})> _search(
+    List<_Area> areas,
+    String query,
+  ) {
+    final keyword = query.trim().toLowerCase();
+    if (keyword.isEmpty) return const [];
+    final results = <({_Area area, List<_Area> path})>[];
+    void visit(_Area area, List<_Area> path) {
+      final nextPath = [...path, area];
+      if (area.name.toLowerCase().contains(keyword)) {
+        results.add((area: area, path: nextPath));
+      }
+      for (final child in area.children) {
+        visit(child, nextPath);
+      }
+    }
+
+    for (final area in areas) {
+      visit(area, const []);
+    }
+    return results;
   }
 
   void _goUp() {
     setState(() => _path.removeLast());
+  }
+
+  void _pickSearchResult(_Area area, List<_Area> path) {
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _path
+        ..clear()
+        ..addAll(path);
+    });
   }
 
   @override
@@ -113,6 +175,22 @@ class _AreaPickerState extends State<_AreaPicker> {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.page,
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _query = value),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: strings.onboardingSearchArea,
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
               Expanded(
                 child: FutureBuilder<List<_Area>>(
                   future: _areas,
@@ -124,6 +202,39 @@ class _AreaPickerState extends State<_AreaPicker> {
                     }
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
+                    }
+                    if (_query.trim().isNotEmpty) {
+                      final results = _search(snapshot.data!, _query);
+                      if (results.isEmpty) {
+                        return Center(
+                          child: Text(strings.onboardingAreaNotFound),
+                        );
+                      }
+                      return ListView.builder(
+                        key: ValueKey('area-search-$_query'),
+                        itemCount: results.length,
+                        itemBuilder: (context, index) {
+                          final result = results[index];
+                          final parents = result.path
+                              .sublist(0, result.path.length - 1)
+                              .map((area) => area.name)
+                              .join(' › ');
+                          final isSelected = identical(result.area, selected);
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.page,
+                            ),
+                            selected: isSelected,
+                            title: Text(result.area.name),
+                            subtitle: parents.isEmpty ? null : Text(parents),
+                            trailing: isSelected
+                                ? const Icon(Icons.check_rounded)
+                                : null,
+                            onTap: () =>
+                                _pickSearchResult(result.area, result.path),
+                          );
+                        },
+                      );
                     }
                     final options = atDistrict
                         ? _path[_path.length - 2].children

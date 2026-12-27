@@ -420,12 +420,16 @@ void main() {
 
     await openPicker();
     expect(areaOption('Sumatera'), findsOneWidget);
+    expect(areaOption('DI Yogyakarta'), findsOneWidget);
+    expect(areaOption('DKI Jakarta'), findsOneWidget);
     await select('Jawa', 'jawa');
 
     await openPicker();
     await tester.tap(areaOption('Jawa'));
     await settle(tester);
-    await select('DI Yogyakarta', '34');
+    expect(areaOption('DI Yogyakarta'), findsNothing);
+    expect(areaOption('DKI Jakarta'), findsNothing);
+    await select('Jawa Barat', '32');
 
     await openPicker();
     await tester.tap(areaOption('Jawa'));
@@ -436,12 +440,62 @@ void main() {
       areaOption('Kabupaten Bogor'),
       120,
       scrollable: find.descendant(
-        of: find.byType(BottomSheet),
+        of: find.byType(ListView),
         matching: find.byType(Scrollable),
       ),
     );
     await settle(tester);
     await select('Kabupaten Bogor', '32.01');
     expect(find.text('Kabupaten Bogor'), findsOneWidget);
+  });
+
+  testWidgets('pencarian wilayah menampilkan opsi dan menyimpan pilihan', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'onboarding_step': 'location'});
+    final store = await SharedPreferences.getInstance();
+    final preferences = AppPreferences(store);
+    addTearDown(preferences.dispose);
+    await tester.pumpWidget(RangkulApp(preferences: preferences));
+    await settle(tester);
+
+    Finder areaOption(String name) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.widgetWithText(ListTile, name),
+    );
+
+    final choose = find.widgetWithText(ListTile, 'Pilih wilayah');
+    await tester.ensureVisible(choose);
+    await settle(tester);
+    await tester.tap(choose);
+    await settle(tester);
+
+    expect(areaOption('DI Yogyakarta'), findsOneWidget);
+    await tester.tap(areaOption('DI Yogyakarta'));
+    await settle(tester);
+    await tester.tap(find.text('Pakai wilayah ini'));
+    await settle(tester);
+    expect(AppPreferences(store).browseLocation.areaCode, '34');
+
+    await tester.tap(choose);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'bogor');
+    await settle(tester);
+    expect(areaOption('Kabupaten Bogor'), findsOneWidget);
+    expect(areaOption('Kota Bogor'), findsOneWidget);
+    expect(areaOption('Sumatera'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'zzzz');
+    await settle(tester);
+    expect(find.text('Wilayah tidak ditemukan.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'jakarta selatan');
+    await settle(tester);
+    await tester.tap(areaOption('Kota Administrasi Jakarta Selatan'));
+    await settle(tester);
+    await tester.tap(find.text('Pakai wilayah ini'));
+    await settle(tester);
+    expect(AppPreferences(store).browseLocation.areaCode, '31.74');
+    expect(find.byType(BottomSheet), findsNothing);
   });
 }
